@@ -18,7 +18,7 @@ interface TokenResponse {
 	accessToken: string;
 	tokenType: string;
 	expiresInSeconds: number;
-	okapiAuthzVersion: string;
+	starlingAuthzVersion: string;
 }
 
 function createEmptyActivity(activityId: string): ActivityInstance {

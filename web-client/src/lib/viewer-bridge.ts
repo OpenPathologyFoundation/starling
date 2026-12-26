@@ -54,7 +54,7 @@ export class ViewerBridge extends ModuleBridge<
 	}
 
 	protected getWindowName(): string {
-		return 'okapi-viewer';
+		return 'starling-viewer';
 	}
 
 	protected isModuleMessage(message: unknown): message is ViewerMessage {
