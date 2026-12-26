@@ -322,6 +322,16 @@ Image ingestion is the process by which whole-slide image files enter managed st
 | **SYS-ING-016** | The manifest ingestion tool shall report per-slide success/failure status and produce a summary at completion (N succeeded, N failed, N skipped-duplicate). Failed slides shall not halt processing of remaining slides. | UN-ING-006, UN-ING-007 | Test |
 | **SYS-ING-017** | The manifest ingestion tool shall support a `--dry-run` flag that validates all entries (file existence, format, duplicate check) without writing files or database records. | UN-ING-002 | Test |
 
+## 1.15 Slide Focus Maps (FMP) Requirements
+
+A focus map is a file made by StrixQC that estimates the focus of a slide, cell by cell. Starling owns the tables; the tile server (Pelican) imports and shows the maps.
+
+| ID | System Requirement | Trace to User Need | Verification Method |
+| :--- | :--- | :--- | :--- |
+| **SYS-FMP-001** | The system shall maintain a `slide_focus_maps` table in `wsi` and in `wsi_edu` that stores each focus map exactly as it was made, with the SHA-256 of the slide file it was measured on. | UN-IQR-001 (Pelican PURS) | Test |
+| **SYS-FMP-002** | The database shall refuse a map whose checksum, slide file or method differs from the values stored with it, the same map twice for one slide, and any change to a stored map. | UN-IQR-001 (Pelican PURS) | Test |
+| **SYS-FMP-003** | The system shall provide a database role for the import of focus maps that can find slides and add maps, and can neither change or delete data nor read cases or patients. | UN-IQR-001 (Pelican PURS) | Test |
+
 # 2. Interface Requirements
 
 | ID | Interface Requirement                                                                                          | Trace | Verification |
