@@ -281,6 +281,14 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-ING-016` | Per-slide status reporting; failures don't halt batch | Test | Test: manifest with 1 valid + 1 invalid + 1 valid → verify 2 succeeded, 1 failed, processing continued |
 | `SYS-ING-017` | --dry-run validates without writing | Test | Test: run with --dry-run → verify no files written, no DB records created; verify validation report output |
 
+## 4.8 Slide Focus Maps (SYS-FMP-001 to SYS-FMP-003)
+
+| SRS ID | Requirement (summary) | Verification method | Evidence/artifact |
+|--------|------------------------|---------------------|------------------|
+| `SYS-FMP-001` | Maps stored exactly, in both schemas | Test | `SlideFocusMapsMigrationTest.keepsTheExactTextAndRefusesTheSameMapTwice` |
+| `SYS-FMP-002` | Disagreeing, repeated and changed maps refused | Test | `SlideFocusMapsMigrationTest.refusesAMapThatDisagreesWithItsRow`, `isNeverChangedAndGoesWithItsSlide` |
+| `SYS-FMP-003` | Import role limited to finding slides and adding maps | Test | `SlideFocusMapsMigrationTest.theImportRoleCanOnlyFindSlidesAndAddMaps` |
+
 # 5. Validation Notes
 Clinical workflow validation (usability, human factors, and operational monitoring) will be defined in later V&V activities once clinical workflows are implemented beyond IAM.
 
