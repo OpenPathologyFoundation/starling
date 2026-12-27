@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { activityStore } from '$lib/stores/activity.svelte';
 	import { authStore } from '$lib/stores/auth.svelte';
+	import { viewerReconnect } from '$lib/stores/viewer-reconnect.svelte';
 	import ModuleHost from '$lib/components/ModuleHost.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 
@@ -32,6 +33,9 @@
 	/** Handle "Launch Viewer" button click */
 	async function handleLaunchViewer(): Promise<void> {
 		const acc = accession;
+		// A viewer from before a reload may be about to reconnect with another case
+		await viewerReconnect.settled();
+		if (accession !== acc) return; // the user has moved on
 		console.log('[CasePage] handleLaunchViewer — acc=' + acc + ', isViewerActiveForCase=' + isViewerActiveForCase + ', isViewerOpenOtherCase=' + isViewerOpenOtherCase + ', storeState=' + viewerState);
 		if (!acc) return;
 
@@ -71,13 +75,16 @@
 	/** Button label depends on viewer state */
 	const viewerButtonLabel = $derived.by(() => {
 		if (viewerState === 'launching') return 'Opening Viewer...';
+		if (viewerReconnect.isLooking) return 'Looking for viewer...';
 		if (isViewerActiveForCase) return 'Viewer Active';
 		if (isViewerOpenOtherCase) return 'Switch in Viewer';
 		return 'Launch Viewer';
 	});
 
 	/** Button disabled when launching or already active for this case */
-	const viewerButtonDisabled = $derived(viewerState === 'launching' || isViewerActiveForCase);
+	const viewerButtonDisabled = $derived(
+		viewerState === 'launching' || viewerReconnect.isLooking || isViewerActiveForCase
+	);
 
 	function confirmCaseSwitch(): void {
 		showCaseSwitchDialog = false;
@@ -173,6 +180,12 @@
 		<div class="mx-6 mt-4 rounded-md border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-400">
 			<span class="font-medium">Viewer error:</span> {viewerLastError.message}
 			<span class="text-red-500/60">({viewerLastError.code})</span>
+		</div>
+	{/if}
+
+	{#if isViewerOpenOtherCase && viewerState === 'connected'}
+		<div role="status" class="mx-6 mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-clinical-text">
+			The viewer is showing case <span class="font-mono font-semibold">{viewerCurrentCase}</span>, not this one.
 		</div>
 	{/if}
 

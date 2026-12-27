@@ -8,6 +8,8 @@
     import { authStore } from "$lib/stores/auth.svelte";
     import { idleStore } from "$lib/stores/idle.svelte";
     import { viewerStore } from "$lib/stores/viewer.svelte";
+    import { activityStore } from "$lib/stores/activity.svelte";
+    import { viewerReconnect } from "$lib/stores/viewer-reconnect.svelte";
     import IdleWarningModal from "$lib/components/IdleWarningModal.svelte";
 
     // Redirect to /logged-out when auth fails (covers back-button after sign-out)
@@ -15,6 +17,12 @@
         if (browser && !authStore.isLoading && !authStore.user) {
             goto("/logged-out");
         }
+    });
+
+    // A viewer that was open before this page loaded is taken back, once we know
+    // who the user is.
+    $effect(() => {
+        if (authStore.user) viewerReconnect.look(authStore.user.identityId);
     });
 
     // Viewer focus management — toggles active/blurred based on current page.
@@ -163,6 +171,7 @@
                         </a>
                         <a
                             href="/auth/logout"
+                            onclick={() => activityStore.endViewerSession()}
                             class="block px-4 py-2 text-sm text-red-500 dark:text-red-400 hover:bg-red-500/10"
                         >
                             Sign Out
@@ -405,6 +414,7 @@
             <!-- Sign Out -->
             <a
                 href="/auth/logout"
+                onclick={() => activityStore.endViewerSession()}
                 class="p-2 rounded-lg text-clinical-muted hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-all mb-2"
                 title="Sign Out"
             >

@@ -3,6 +3,7 @@
 	import { eduStore } from '$lib/stores/edu.svelte';
 	import { activityStore } from '$lib/stores/activity.svelte';
 	import { authStore } from '$lib/stores/auth.svelte';
+	import { viewerReconnect } from '$lib/stores/viewer-reconnect.svelte';
 	import {
 		DIFFICULTY_LABELS,
 		DIFFICULTY_COLORS,
@@ -23,6 +24,7 @@
 
 	async function handleLaunchViewer(slideId: string): Promise<void> {
 		const acc = accession ?? '';
+		await viewerReconnect.settled();
 		await activityStore.launchActivity('pelican-viewer', {
 			caseId: acc,
 			accession: acc,

@@ -12,7 +12,16 @@ import type {
 import { ReportBridge } from '$lib/report-bridge';
 import { ViewerBridge } from '$lib/viewer-bridge';
 import type { ReportLaunchConfig } from '$lib/types/report-bridge';
-import type { ViewerLaunchConfig, ViewerMode } from '$lib/types/viewer-bridge';
+import type { ViewerHelloPayload, ViewerLaunchConfig, ViewerMode } from '$lib/types/viewer-bridge';
+
+const VIEWER_ACTIVITY_ID = 'pelican-viewer';
+
+/** Survives a reload and says only that a viewer was open. No case, user or token. */
+const VIEWER_OPEN_KEY = 'starling.viewer-open';
+
+export function viewerWasOpen(): boolean {
+	return browser && sessionStorage.getItem(VIEWER_OPEN_KEY) !== null;
+}
 
 interface TokenResponse {
 	accessToken: string;
@@ -37,6 +46,7 @@ function createEmptyActivity(activityId: string): ActivityInstance {
 
 class ActivityStore {
 	activities = $state<Record<string, ActivityInstance>>({});
+	private resumingViewer = false;
 
 	getActivity(activityId: string): ActivityInstance | null {
 		return this.activities[activityId] ?? null;
@@ -146,6 +156,63 @@ class ActivityStore {
 		});
 	}
 
+	/** Sign-out: end the viewer, which then hides the slides. */
+	endViewerSession(): void {
+		(this.getActivity(VIEWER_ACTIVITY_ID)?.bridge as ViewerBridge | null | undefined)?.endSession();
+	}
+
+	/**
+	 * Take back a viewer that said hello. The viewer keeps the case it is
+	 * showing, and this store follows it; a reconnect never changes the case.
+	 */
+	async resumeViewer(viewerWindow: Window, hello: ViewerHelloPayload): Promise<void> {
+		const existing = this.getActivity(VIEWER_ACTIVITY_ID);
+		if (existing?.status === 'launching') return;
+
+		if (existing?.status === 'connected') {
+			const bridge = existing.bridge as ViewerBridge;
+			if (!bridge.isAttachedTo(viewerWindow)) return;
+			this.update(VIEWER_ACTIVITY_ID, { caseId: hello.caseId, accession: hello.accession });
+			bridge.confirmConnection(hello.caseId, hello.accession);
+			return;
+		}
+
+		if (this.resumingViewer) return;
+		this.resumingViewer = true;
+		try {
+			const token = await this.mintToken();
+			// The user may have launched a viewer, or closed this one, in the meantime
+			const status = this.getActivity(VIEWER_ACTIVITY_ID)?.status;
+			if (!token || viewerWindow.closed || status === 'launching' || status === 'connected') return;
+
+			const bridge = this.createViewerBridge(VIEWER_ACTIVITY_ID);
+			this.register(VIEWER_ACTIVITY_ID, {
+				...createEmptyActivity(VIEWER_ACTIVITY_ID),
+				caseId: hello.caseId,
+				accession: hello.accession,
+				bridge,
+				moduleState: { mode: hello.mode, slideCount: hello.slideCount },
+				visible: true,
+			});
+			bridge.resume(
+				{
+					token,
+					caseId: hello.caseId,
+					accession: hello.accession,
+					viewerUrl: ACTIVITY_REGISTRY[VIEWER_ACTIVITY_ID].path,
+					viewerOrigin: window.location.origin,
+					tileServerUrl: '/tiles',
+					sessionServiceUrl: '/ws',
+					userId: hello.userId,
+					mode: hello.mode,
+				},
+				viewerWindow,
+			);
+		} finally {
+			this.resumingViewer = false;
+		}
+	}
+
 	destroyAll(): void {
 		for (const [activityId, activity] of Object.entries(this.activities)) {
 			activity.bridge?.destroy();
@@ -203,25 +270,11 @@ class ActivityStore {
 			return;
 		}
 
-		const bridge = new ViewerBridge({
-			mintToken: () => this.mintToken(),
-		});
+		// An open viewer may have reconnected while the token was on its way.
+		// Launching now would replace its case without asking.
+		if (this.getActivity(activityId)?.status === 'connected') return;
 
-		bridge.on('stateChange', (status) => {
-			this.update(activityId, { status });
-		});
-		bridge.on('caseLoaded', (data) => {
-			const current = this.getActivity(activityId) ?? createEmptyActivity(activityId);
-			this.update(activityId, {
-				moduleState: {
-					...current.moduleState,
-					slideCount: data.slideCount,
-				},
-			});
-		});
-		bridge.on('viewerError', (lastError) => {
-			this.update(activityId, { lastError });
-		});
+		const bridge = this.createViewerBridge(activityId);
 
 		this.register(activityId, {
 			activityId,
@@ -249,6 +302,32 @@ class ActivityStore {
 			userId: context.userId,
 			mode: requestedMode,
 		});
+	}
+
+	private createViewerBridge(activityId: string): ViewerBridge {
+		const bridge = new ViewerBridge({
+			mintToken: () => this.mintToken(),
+		});
+
+		bridge.on('stateChange', (status) => {
+			this.update(activityId, { status });
+			if (status === 'connected') sessionStorage.setItem(VIEWER_OPEN_KEY, '1');
+			if (status === 'closed') sessionStorage.removeItem(VIEWER_OPEN_KEY);
+		});
+		bridge.on('caseLoaded', (data) => {
+			const current = this.getActivity(activityId) ?? createEmptyActivity(activityId);
+			this.update(activityId, {
+				moduleState: {
+					...current.moduleState,
+					slideCount: data.slideCount,
+				},
+			});
+		});
+		bridge.on('viewerError', (lastError) => {
+			this.update(activityId, { lastError });
+		});
+
+		return bridge;
 	}
 
 	private async launchReportActivity(definition: ActivityDefinition, context: ReportActivityContext): Promise<void> {

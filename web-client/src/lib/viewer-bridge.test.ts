@@ -115,6 +115,19 @@ describe('ViewerBridge', () => {
 		});
 	});
 
+	it('sends the switched case again when the viewer window is reloaded', () => {
+		bridge.launch(launchConfig('S260005'));
+		simulateViewerReady(bridge, mockWindow);
+		bridge.sendCaseChange('S260006', 'S260006');
+		vi.mocked(mockWindow.postMessage).mockClear();
+
+		simulateViewerReady(bridge, mockWindow);
+
+		const init = vi.mocked(mockWindow.postMessage).mock.calls[0][0] as { type: string; payload: { caseId: string } };
+		expect(init.type).toBe('orchestrator:init');
+		expect(init.payload.caseId).toBe('S260006');
+	});
+
 	describe('focus state (blur/unpause)', () => {
 		it('should send blurred state when focus set to false', () => {
 			bridge.launch(launchConfig());

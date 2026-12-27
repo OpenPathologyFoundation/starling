@@ -334,30 +334,33 @@ If the viewer does not ACK within 5 seconds, the orchestrator retries once. On s
 
 ### 6.4 Reconnection After Orchestrator Reload
 
-When the orchestrator page reloads (user refresh, SvelteKit hot-module reload, navigation), the `WindowProxy` reference is lost. Reconnection proceeds as follows:
+When the orchestrator page reloads, its `WindowProxy` reference to the viewer is lost. The viewer's reference to the orchestrator (`window.opener`) is not: it survives a reload and a visit to the login server. The viewer therefore answers, and its answer brings the window reference back.
 
 ```
 Orchestrator (reloaded)                          Viewer (still open)
     │                                               │
-    │  On mount: check sessionStorage for           │
-    │  viewer window name                           │
+    │  User is known                                │
+    │  orchestrator:looking (BroadcastChannel) ────▶│
     │                                               │
-    │  window.open('', viewerWindowName)            │
-    │  (re-acquire reference to named window)       │
-    │ ─────────────────────────────────────────────▶│
+    │       ◀── viewer:hello (case, user, mode) ────│
     │                                               │
-    │  BRIDGE_RECONNECT (caseId, jwt, lastSeq) ────▶│
+    │  [Other user or signed out?                   │
+    │     orchestrator:logout ─────────────────────▶│  slides removed]
     │                                               │
-    │              ◀── BRIDGE_RECONNECT_ACK ────────│
-    │                  (viewerCaseId, viewerSeq)    │
-    │                                               │
-    │  [Compare caseId: match? → CONNECTED          │
-    │   mismatch? → prompt user]                    │
-    │                                               │
+    │  Adopt the viewer's case; mint a JWT          │
+    │  orchestrator:reconnect (case, user, jwt) ───▶│
+    │                                               │  [Own case and user? CONNECTED
+    │                                               │   otherwise: ignore, keep saying hello]
     ▼                                               ▼
 ```
 
-The viewer window is opened with a deterministic `windowName` (e.g., `starling-viewer-{sessionId}`). On orchestrator reload, `window.open('', windowName)` returns the existing window reference without navigating it.
+- `orchestrator:looking` carries no data. `viewer:hello` carries no patient name and no JWT, and goes only to the origin that opened the viewer.
+- The viewer also says hello on its own when heartbeats stop, so contact is restored when the browser has slowed the timers of either window.
+- **The case never changes by reconnecting.** If the orchestrator shows another case, the case page names the case in the viewer, and switching needs the usual confirmation (§6.3).
+- `sessionStorage` remembers that a viewer was open, without case, user or JWT. After a reload, Launch Viewer waits up to 3 seconds for that viewer, so that it cannot replace the viewer's case unasked.
+- Signing out sends `orchestrator:logout`. The signed-out page ends a viewer that missed it.
+
+`window.open('', windowName)`, foreseen earlier, is not used: without a click browsers normally block it, and it opens an empty window if the viewer is gone.
 
 ### 6.5 JWT Refresh Lifecycle
 
@@ -437,7 +440,7 @@ When the Session Awareness Service is unavailable:
 | Viewer window closed by user | `windowRef.closed === true` | "Viewer closed" indicator + reopen button | N/A (closed) |
 | Viewer window navigated away | Heartbeat timeout (no ACK) | Amber indicator; disable case switch to viewer | N/A (different page) |
 | Orchestrator tab closed | Heartbeat timeout (no HEARTBEAT received) | N/A (closed) | Amber indicator; continue with current JWT |
-| Orchestrator page reload | Heartbeat gap → reconnect | Re-acquire window ref; send `BRIDGE_RECONNECT` | ACK reconnect; resync case context |
+| Orchestrator page reload | Heartbeat gap → reconnect | Ask open viewers to say hello; adopt the viewer's case; send `BRIDGE_RECONNECT` (§6.4) | Say hello; accept only its own case and user |
 | JWT expires during bridge outage | Token expiry check (local) | Queue refresh for reconnection | Expiry banner; cached tiles still viewable |
 | Network partition (both windows alive) | Heartbeat timeout | Amber indicator | Amber indicator; standalone mode |
 | Session Awareness Service down | WebSocket error/close | Disable multi-case warning | FDP Layer 1 continues; Layer 2 disabled |
@@ -471,6 +474,7 @@ When the Session Awareness Service is unavailable:
 | Degradation indicators | SYS-OVI-016 | RC-OVI-002 |
 | Standalone viewer capability | SYS-OVI-017, SYS-OVI-020 | RC-OVI-003 |
 | Reconnect handshake | SYS-OVI-018, SYS-OVI-019 | RC-OVI-002 |
+| Sign-out ends the viewer | SYS-OVI-025 | — |
 | Session Service optional | SYS-OVI-021, SYS-OVI-024 | — |
 | WebSocket reconnect with backoff | SYS-OVI-022 | — |
 | WebSocket heartbeat (30s) | SYS-OVI-023 | — |
@@ -480,6 +484,7 @@ When the Session Awareness Service is unavailable:
 | Version | Date | Author | Description |
 |:--------|:-----|:-------|:------------|
 | 1.0 | 2026-02-28 | Engineering | Initial OVI architecture |
+| 1.1 | 2026-12-27 | Engineering | §6.4: reconnect as built, started by the viewer's answer; sign-out ends the viewer |
 
 ---
 

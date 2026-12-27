@@ -104,7 +104,7 @@ Additional IAM-specific threats to track:
 Additional OVI-specific threats to track:
 - **Bridge degradation during active diagnosis:** if the orchestrator reloads or navigates away, the viewer must continue operating standalone without data loss. Mitigated by `SYS-OVI-016` through `SYS-OVI-020` (degradation indicators, standalone capability, reconnect handshake).
 - **JWT expiry during extended bridge outage:** token lifetime must be sufficient for typical case examination (30+ minutes). Mitigated by `SYS-OVI-012` (minimum 30-minute lifetime), `SYS-OVI-013` (proactive refresh at 75% lifetime).
-- **Named window reconnection ambiguity:** after orchestrator reload, `window.open('', windowName)` may acquire reference to wrong window if window names collide. Mitigated by `SYS-OVI-018` (reconnect handshake with case context validation).
+- **Named window reconnection ambiguity:** after orchestrator reload, `window.open('', windowName)` may acquire reference to wrong window if window names collide. Avoided: the orchestrator takes the reference from the viewer's own `viewer:hello`, after checking origin and user (`SYS-OVI-018`).
 
 # 4. Security Requirements (traceable)
 The following security requirements are defined in `qms/dhf/02-SRS.md` and verified in `qms/dhf/06-VVP.md`:

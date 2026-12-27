@@ -184,9 +184,10 @@ Requirements for the cross-window communication bridge between the Starling web 
 | :--- | :--- | :--- | :--- |
 | **SYS-OVI-016** | When the bridge enters degraded state (heartbeat timeout), both windows shall display a visual indicator (e.g., amber status bar) distinguishable from the normal state. The indicator shall be non-intrusive and shall not obscure diagnostic content. | UN-OVI-007 | Test |
 | **SYS-OVI-017** | In bridge-degraded state, the viewer shall continue to serve tiles, accept annotations, and support measurement — all functions that do not require orchestrator coordination. | UN-OVI-005 | Test |
-| **SYS-OVI-018** | When the bridge recovers (heartbeat resumes), the orchestrator shall send a `BRIDGE_RECONNECT` handshake containing the current case ID, patient identifier, and a fresh JWT. The viewer shall validate that the case context matches and resynchronize silently. | UN-OVI-006 | Test |
-| **SYS-OVI-019** | If the `BRIDGE_RECONNECT` handshake reveals a case context mismatch (orchestrator switched cases during disconnection), the viewer shall display a confirmation prompt before accepting the new case. | UN-OVI-003, UN-OVI-006 | Test |
+| **SYS-OVI-018** | After the orchestrator page is reloaded, or contact with an open viewer was lost, the orchestrator shall take the viewer back with a `BRIDGE_RECONNECT` handshake containing the viewer's case ID, the user ID and a fresh JWT. The viewer shall accept it only if case and user match its own, and then resynchronize silently. A viewer opened for another user shall be ended and receive no JWT. | UN-OVI-006 | Test |
+| **SYS-OVI-019** | A reconnect shall never change the case in the viewer. If the orchestrator shows another case than the viewer, it shall name the viewer's case and require confirmation (SYS-OVI-009) before switching the viewer. | UN-OVI-003, UN-OVI-006 | Test |
 | **SYS-OVI-020** | The viewer shall be capable of operating in standalone mode (launched directly, without an orchestrator) for scenarios where the orchestrator is unavailable or not used (education, demo, testing). | UN-OVI-005 | Test |
+| **SYS-OVI-025** | When the user signs out, or is signed out for inactivity, the orchestrator shall end the open viewer, which shall then remove the slides. | N/A (Security) | Test |
 
 ### 1.11.6 Session Awareness Service Integration
 
