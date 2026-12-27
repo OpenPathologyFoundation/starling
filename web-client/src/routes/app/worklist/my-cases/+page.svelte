@@ -4,9 +4,8 @@
 	import WorklistTable from '$lib/components/worklist/WorklistTable.svelte';
 
 	onMount(() => {
-		// Set "My Cases" filter on mount
-		worklistStore.setMyCasesOnly(true);
 		worklistStore.showActiveCasesOnly();
+		worklistStore.setMyCasesOnly(true);
 	});
 
 	function handleCaseClick(accessionNumber: string) {

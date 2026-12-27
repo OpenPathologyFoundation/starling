@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { worklistStore } from '$lib/stores/worklist.svelte';
 	import WorklistTable from '$lib/components/worklist/WorklistTable.svelte';
 	import WorklistFilters from '$lib/components/worklist/WorklistFilters.svelte';
 
 	let showFilters = $state(true);
+
+	onMount(() => worklistStore.setMyCasesOnly(false));
 
 	function handleCaseClick(accessionNumber: string) {
 		// TODO: Navigate to case detail view

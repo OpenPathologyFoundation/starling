@@ -50,6 +50,7 @@ class WorklistStore {
 	error = $state<string | null>(null);
 	lastRefreshTime = $state<Date | null>(null);
 	private _tick = $state(0); // bumped periodically to force timestamp re-render
+	private latestLoad = 0;
 	private autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 	private tickTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -64,8 +65,8 @@ class WorklistStore {
 		if (stored) {
 			try {
 				const parsed = JSON.parse(stored);
-				// Don't restore myCasesOnly - it's route-dependent
-				this.filters = { ...this.filters, ...parsed, myCasesOnly: false };
+				// myCasesOnly is never stored: the page that is open decides it
+				this.filters = { ...this.filters, ...parsed, myCasesOnly: this.filters.myCasesOnly };
 			} catch {
 				// Ignore invalid stored data
 			}
@@ -203,9 +204,15 @@ class WorklistStore {
 		this.saveFiltersToStorage();
 	}
 
+	/** Set by each worklist page for itself. The server applies it too, so a change needs a new list. */
 	setMyCasesOnly(value: boolean) {
+		if (this.filters.myCasesOnly === value) return;
 		this.filters.myCasesOnly = value;
-		// Don't persist this - it's route-dependent
+		this.page = 0;
+		// While the worklist is still opening, its layout loads the list
+		if (this.autoRefreshTimer) {
+			this.loadWorklist().catch(() => {}); // kept in `error`
+		}
 	}
 
 	setSearch(value: string) {
@@ -227,7 +234,7 @@ class WorklistStore {
 			services: [],
 			statuses: [],
 			priorities: [],
-			myCasesOnly: false,
+			myCasesOnly: this.filters.myCasesOnly, // belongs to the page, not to the user's filters
 			search: '',
 			fromDate: null,
 			toDate: null
@@ -243,6 +250,7 @@ class WorklistStore {
 
 	// Data loading
 	async loadWorklist(): Promise<void> {
+		const load = ++this.latestLoad;
 		this.isLoading = true;
 		this.error = null;
 
@@ -282,6 +290,7 @@ class WorklistStore {
 			}
 
 			const data: WorklistPageResponse = await response.json();
+			if (load !== this.latestLoad) return; // a newer request replaced this one
 			this.items = data.items;
 			this.page = data.page;
 			this.totalItems = data.totalItems;
@@ -289,11 +298,12 @@ class WorklistStore {
 			this.counts = data.counts;
 			this.lastRefreshTime = new Date();
 		} catch (e) {
+			if (load !== this.latestLoad) return;
 			const message = e instanceof Error ? e.message : 'Unknown error';
 			this.error = message;
 			throw e;
 		} finally {
-			this.isLoading = false;
+			if (load === this.latestLoad) this.isLoading = false;
 		}
 	}
 
