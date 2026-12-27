@@ -40,7 +40,10 @@
 		goto(`/app/case/${accession}?launch=true`);
 	}
 
-	function handleRowClick(item: WorklistItem) {
+	function handleRowClick(item: WorklistItem, event: MouseEvent) {
+		// SvelteKit follows links itself. Stopping the click here instead would make the
+		// browser reload the page, and Starling would lose track of the open viewer.
+		if ((event.target as Element).closest('a')) return;
 		onCaseClick(item.accessionNumber);
 		goto(`/app/case/${item.accessionNumber}`);
 	}
@@ -130,13 +133,12 @@
 			{#each worklistStore.sortedItems as item (item.id)}
 				<tr
 					class="group cursor-pointer transition-colors hover:bg-clinical-hover"
-					onclick={() => handleRowClick(item)}
+					onclick={(e) => handleRowClick(item, e)}
 				>
 					<td class="px-4 py-3">
 						<a
 							href="/app/case/{item.accessionNumber}"
 							class="font-mono font-medium text-clinical-primary hover:underline"
-							onclick={(e) => e.stopPropagation()}
 						>
 							{item.accessionNumber}
 						</a>

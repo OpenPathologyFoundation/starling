@@ -130,7 +130,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 
 | SRS ID | Requirement (summary) | Verification method | Evidence/artifact |
 |--------|------------------------|---------------------|------------------|
-| `SYS-OVI-009` | Case switch requires user confirmation dialog when viewer is open | Integration test | E2E test: click different case in worklist → verify confirmation prompt |
+| `SYS-OVI-009` | Case switch requires user confirmation dialog when viewer is open | Integration test | E2E test: click different case in worklist → verify confirmation prompt; `worklist.test.ts`: opening a case by its number does not reload the page, so the open viewer stays connected |
 | `SYS-OVI-010` | Case switch uses ACK protocol: orchestrator waits for CASE_SWITCH_ACK | Unit test | `ViewerBridge` test: send CASE_SWITCH → verify wait for ACK/REJECT/timeout |
 | `SYS-OVI-011` | ACK timeout (configurable) triggers orchestrator warning | Unit test | `ViewerBridge` test: simulate ACK timeout → verify warning state |
 
@@ -175,7 +175,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-CA-005` | ON DELETE CASCADE removes assignments when case is deleted | Integration test | Test: delete case → verify corresponding `case_pathologists` rows are removed |
 | `SYS-CA-006` | `assigned_by` and `assigned_at` recorded on each assignment | Inspection | Flyway migration: verify columns exist with correct types and defaults |
 | `SYS-CA-007` | Sequence field controls display ordering within designation group | Unit test | Test: insert multiple SECONDARY assignments with sequence values → verify query returns in sequence order |
-| `SYS-CA-008` | Worklist `assigned_to_identity_id` syncs from PRIMARY in `case_pathologists` | Integration test | Test: assign PRIMARY → verify worklist row reflects assignment; change PRIMARY → verify worklist updates |
+| `SYS-CA-008` | Worklist `assigned_to_identity_id` syncs from PRIMARY in `case_pathologists` | Integration test | Test: assign PRIMARY → verify worklist row reflects assignment; change PRIMARY → verify worklist updates; `worklist.test.ts`: My Cases lists only the user's cases when opened directly and when moving between the worklist pages |
 
 ### 4.5.2 Assignment Pathways (SYS-CA-009 to SYS-CA-012)
 

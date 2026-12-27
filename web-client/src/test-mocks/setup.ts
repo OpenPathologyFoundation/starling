@@ -28,3 +28,22 @@ if (typeof Element.prototype.animate !== 'function') {
 		} as unknown as Animation;
 	};
 }
+
+// Newer Node versions define a `localStorage` that is undefined unless Node is
+// started with a storage file, and it hides the one from jsdom.
+if (!globalThis.localStorage) {
+	const values = new Map<string, string>();
+	Object.defineProperty(globalThis, 'localStorage', {
+		configurable: true,
+		value: {
+			getItem: (key: string) => values.get(key) ?? null,
+			setItem: (key: string, value: string) => void values.set(key, String(value)),
+			removeItem: (key: string) => void values.delete(key),
+			clear: () => values.clear(),
+			key: (index: number) => [...values.keys()][index] ?? null,
+			get length() {
+				return values.size;
+			},
+		} satisfies Storage,
+	});
+}
