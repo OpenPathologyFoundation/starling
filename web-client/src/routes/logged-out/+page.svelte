@@ -1,6 +1,15 @@
 <script lang="ts">
     // src/routes/logged-out/+page.svelte
     // Post-logout landing page — shown after Keycloak ends the IdP session.
+    import { onMount } from "svelte";
+    import { authStore } from "$lib/stores/auth.svelte";
+    import { viewerReconnect } from "$lib/stores/viewer-reconnect.svelte";
+
+    // End a viewer that was not told about the sign-out. The app also sends the
+    // user here when the server cannot be reached; that is not a sign-out.
+    onMount(() => {
+        if (!authStore.error) viewerReconnect.endOpenViewers();
+    });
 </script>
 
 <div

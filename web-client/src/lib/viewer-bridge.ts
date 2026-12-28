@@ -36,9 +36,27 @@ export class ViewerBridge extends ModuleBridge<
 		});
 	}
 
+	/** Take over a viewer window that is already open and showing `config.caseId` */
+	resume(config: ViewerLaunchConfig, viewerWindow: Window): void {
+		this.resumeTarget(config, viewerWindow, this.buildReconnectMessage(config));
+	}
+
+	/** Answer a viewer that lost touch while this bridge still holds its window */
+	confirmConnection(caseId: string, accession: string): void {
+		if (this.state !== 'connected' || !this.config) return;
+		this.config = { ...this.config, caseId, accession };
+		this.sendToModule(this.buildReconnectMessage(this.config));
+	}
+
+	isAttachedTo(viewerWindow: unknown): boolean {
+		return this.moduleWindow !== null && this.moduleWindow === viewerWindow;
+	}
+
 	/** Send a case change to an already-open viewer */
 	sendCaseChange(caseId: string, accession: string): void {
 		if (this.state !== 'connected') return;
+		// Keep the config current: it is sent again if the viewer window is reloaded
+		if (this.config) this.config = { ...this.config, caseId, accession };
 		this.sendToModule({
 			type: 'orchestrator:case-change',
 			payload: { caseId, accession },
@@ -80,6 +98,18 @@ export class ViewerBridge extends ModuleBridge<
 		return { type: 'orchestrator:init', payload: initPayload };
 	}
 
+	private buildReconnectMessage(config: ViewerLaunchConfig): OrchestratorMessage {
+		return {
+			type: 'orchestrator:reconnect',
+			payload: {
+				token: config.token,
+				caseId: config.caseId,
+				accession: config.accession,
+				userId: config.userId,
+			},
+		};
+	}
+
 	protected handleLaunchFailure(): void {
 		console.error('[ViewerBridge] Failed to open viewer window — popup blocked?');
 	}
@@ -98,6 +128,7 @@ export class ViewerBridge extends ModuleBridge<
 				this.handleAuditEvent(message.payload);
 				break;
 			case 'viewer:ready':
+			case 'viewer:hello': // answered by viewerReconnect, which also hears windows without a bridge
 				break;
 		}
 	}

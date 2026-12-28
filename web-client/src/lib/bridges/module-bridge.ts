@@ -91,6 +91,27 @@ export abstract class ModuleBridge<
 		}
 	}
 
+	/**
+	 * Take over a module window that is already running, for example after this
+	 * page was reloaded. Unlike a launch, the module is not initialized again.
+	 */
+	protected resumeTarget(config: TConfig, targetWindow: Window, message: BridgeMessage): void {
+		this.attachToTarget(config, targetWindow, { ownsTargetWindow: true, trackWindowClosed: true });
+		this.setState('connected');
+		this.sendToModule(message);
+		this.startHeartbeat();
+		this.scheduleTokenRefresh(config.token);
+	}
+
+	/** End the module's session (sign-out). Its window stays open and says so. */
+	endSession(): void {
+		this.sendToModule(this.buildLogoutMessage());
+		this.cleanup();
+		this.moduleWindow = null;
+		this.ownsModuleWindow = false;
+		this.setState('closed');
+	}
+
 	close(): void {
 		this.sendToModule(this.buildLogoutMessage());
 		this.cleanup();

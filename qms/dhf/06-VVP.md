@@ -149,9 +149,10 @@ HAT verification will be implemented incrementally as the module is built. At mi
 |--------|------------------------|---------------------|------------------|
 | `SYS-OVI-016` | Amber degradation indicator on heartbeat miss | UI test (E2E) | Screenshot: verify amber indicator after simulated heartbeat timeout |
 | `SYS-OVI-017` | Viewer continues full functionality in standalone mode | Integration test | Close orchestrator → verify viewer tiles, annotations, measurements work |
-| `SYS-OVI-018` | Reconnect handshake: orchestrator sends BRIDGE_RECONNECT with case context | Unit test | `ViewerBridge` test: simulate reload → verify reconnect handshake message |
-| `SYS-OVI-019` | Context mismatch on reconnect prompts user confirmation | Integration test | Reload orchestrator with different case → verify mismatch prompt in viewer |
+| `SYS-OVI-018` | Reconnect after a reload: same case and user, fresh JWT; another user's viewer is ended | Unit test | `viewer-reconnect.test.ts`; viewer side: `orchestrator-bridge.test.ts` (Pelican) |
+| `SYS-OVI-019` | Reconnect never changes the case; a different case is named and switched only after confirmation | Integration test | `viewer-reconnect.test.ts`: "says on the case page that the viewer shows another case, and asks before switching" |
 | `SYS-OVI-020` | Viewer falls back to standalone mode if reconnection fails | Unit test | (Planned) `OrchestratorBridge` test: reconnect failure → standalone mode |
+| `SYS-OVI-025` | Signing out ends the viewer | Unit test | `viewer-reconnect.test.ts`: "remembers that a viewer was open…" (session ended, window kept), "ends a viewer that is still open after signing out" |
 
 ### 4.4.6 Session Awareness Service (SYS-OVI-021 to SYS-OVI-024)
 
