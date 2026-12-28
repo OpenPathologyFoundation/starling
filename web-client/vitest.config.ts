@@ -14,6 +14,7 @@ export default defineConfig({
 		setupFiles: ['src/test-mocks/setup.ts'],
 		alias: {
 			$lib: resolve('./src/lib'),
+			'$env/dynamic/public': resolve('./src/test-mocks/env-public.ts'),
 			'$app/environment': resolve('./src/test-mocks/app-environment.ts'),
 			'$app/state': resolve('./src/test-mocks/app-state.ts'),
 			'$app/navigation': resolve('./src/test-mocks/app-navigation.ts'),

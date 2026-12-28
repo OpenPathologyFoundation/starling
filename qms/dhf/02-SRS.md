@@ -336,6 +336,7 @@ A focus map is a file made by StrixQC that estimates the focus of a slide, cell 
 | **SYS-FMP-001** | The system shall maintain a `slide_focus_maps` table in `wsi` and in `wsi_edu` that stores each focus map exactly as it was made, with the SHA-256 of the slide file it was measured on. | UN-IQR-001 (Pelican PURS) | Test |
 | **SYS-FMP-002** | The database shall refuse a map whose checksum, slide file or method differs from the values stored with it, the same map twice for one slide, and any change to a stored map. | UN-IQR-001 (Pelican PURS) | Test |
 | **SYS-FMP-003** | The system shall provide a database role for the import of focus maps that can find slides and add maps, and can neither change or delete data nor read cases or patients. | UN-IQR-001 (Pelican PURS) | Test |
+| **SYS-FMP-004** | The orchestrator shall ask the viewer to offer the focus map only where the installation has enabled it. It shall not be enabled by default. | UN-IQR-001 (Pelican PURS) | Test |
 
 # 2. Interface Requirements
 

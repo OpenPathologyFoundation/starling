@@ -155,6 +155,7 @@ The web-client uses SvelteKit's built-in environment handling. Key variables:
 | `PUBLIC_TILE_SERVER_URL` | Tile server URL (behind proxy) | `/tiles` |
 | `PUBLIC_SESSION_SERVICE_URL` | WebSocket session service | `/ws` |
 | `PUBLIC_VIEWER_URL` | Viewer entry point | `/viewer/orchestrated.html` |
+| `PUBLIC_FOCUS_MAP` | `true` adds a button to the viewer that shows the StrixQC focus map of a slide. The map is an estimate that is not validated; see RISK-018 in Pelican's hazard analysis before clinical use. Read when the web client starts. | not set (no button) |
 
 ## Running Behind the Proxy
 

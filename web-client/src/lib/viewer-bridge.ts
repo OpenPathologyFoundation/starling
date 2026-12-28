@@ -5,6 +5,7 @@
  * and the digital-viewer window via postMessage.
  */
 
+import { env } from '$env/dynamic/public';
 import { ModuleBridge } from './bridges/module-bridge';
 import type { ModuleBridgeEventMap } from './types/module-bridge';
 import type {
@@ -147,6 +148,8 @@ export class ViewerBridge extends ModuleBridge<
 			orchestratorOrigin: window.location.origin,
 			auditEndpoint: AUDIT_ENDPOINT,
 			mode: config.mode,
+			// An estimate that is not validated: only where the installation asks for it
+			focusMap: env.PUBLIC_FOCUS_MAP === 'true',
 		};
 
 		return { type: 'orchestrator:init', payload: initPayload };

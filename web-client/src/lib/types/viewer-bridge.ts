@@ -32,6 +32,8 @@ export interface InitPayload extends BaseInitPayload {
 	 * once stored, and where to deliver what is still unconfirmed when it closes.
 	 */
 	auditEndpoint?: string;
+	/** The viewer offers the StrixQC focus map (SYS-FMP-004) */
+	focusMap?: boolean;
 }
 
 /** Audit event reported by the viewer: about a case, never about a slide (SYS-AUD-004) */
