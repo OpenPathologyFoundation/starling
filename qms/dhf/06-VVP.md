@@ -126,13 +126,14 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-OVI-007` | Heartbeat protocol: 15s interval, configurable miss threshold | Unit test | `ViewerBridge` test: verify heartbeat every 15s; 3 misses → DEGRADED state |
 | `SYS-OVI-008` | Message types: VIEWER_OPEN, VIEWER_READY, CASE_SWITCH, JWT_REFRESH, HEARTBEAT, etc. | Inspection | Code review: verify all 14 message types defined in bridge protocol |
 
-### 4.4.3 Case Switching (SYS-OVI-009 to SYS-OVI-011)
+### 4.4.3 Case Switching (SYS-OVI-009 to SYS-OVI-011, SYS-OVI-026)
 
 | SRS ID | Requirement (summary) | Verification method | Evidence/artifact |
 |--------|------------------------|---------------------|------------------|
 | `SYS-OVI-009` | Case switch requires user confirmation dialog when viewer is open | Integration test | E2E test: click different case in worklist → verify confirmation prompt; `worklist.test.ts`: opening a case by its number does not reload the page, so the open viewer stays connected |
-| `SYS-OVI-010` | Case switch uses ACK protocol: orchestrator waits for CASE_SWITCH_ACK | Unit test | `ViewerBridge` test: send CASE_SWITCH → verify wait for ACK/REJECT/timeout |
-| `SYS-OVI-011` | ACK timeout (configurable) triggers orchestrator warning | Unit test | `ViewerBridge` test: simulate ACK timeout → verify warning state |
+| `SYS-OVI-010` | Case switch uses ACK protocol: orchestrator waits for CASE_SWITCH_ACK | Unit test | `viewer-bridge.test.ts`: "case switch confirmation"; viewer side: `orchestrator-bridge.test.ts` (Pelican). Not covered: patient identifier and fresh JWT in the message (not built, SDS 06 §6.3) |
+| `SYS-OVI-011` | No ACK within 5 s: asked again, then a warning on every page | Unit test | `viewer-bridge.test.ts`: "asks again after 5 seconds and gives up after 10"; `viewer-reconnect.test.ts`: "warns when the viewer stays silent, and lets the user try again" |
+| `SYS-OVI-026` | A case is active only once the viewer confirmed it; a change inside the viewer is followed | Unit test | `viewer-reconnect.test.ts`: "says Viewer Active only once the viewer has confirmed", "does not call the previous case active either…", "follows a case that was changed inside the viewer" |
 
 ### 4.4.4 JWT Provisioning (SYS-OVI-012 to SYS-OVI-015)
 

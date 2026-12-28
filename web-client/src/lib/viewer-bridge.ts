@@ -19,9 +19,16 @@ import type {
 export type ViewerBridgeState = 'idle' | 'launching' | 'connected' | 'closed';
 
 export interface ViewerBridgeEvents extends ModuleBridgeEventMap<ViewerAuditEvent> {
+	/** The viewer said which case it shows */
+	caseShown: (data: { caseId: string; accession: string }) => void;
+	/** The viewer did not confirm a case switch, not even when asked again */
+	caseSwitchOverdue: (data: { caseId: string; accession: string }) => void;
 	caseLoaded: (data: { caseId: string; slideCount: number }) => void;
 	viewerError: (data: { code: string; message: string }) => void;
 }
+
+/** How long the viewer has to confirm a case switch; it is asked twice (SYS-OVI-011) */
+const CASE_SWITCH_TIMEOUT_MS = 5000;
 
 export class ViewerBridge extends ModuleBridge<
 	ViewerLaunchConfig,
@@ -29,10 +36,17 @@ export class ViewerBridge extends ModuleBridge<
 	ViewerAuditEvent,
 	ViewerBridgeEvents
 > {
+	/** The case switch the viewer has yet to confirm */
+	private pendingSwitch: { caseId: string; accession: string; overdue: boolean } | null = null;
+	private switchTimer: ReturnType<typeof setTimeout> | null = null;
+
 	constructor(options?: { mintToken?: () => Promise<string | null> }) {
 		super({
 			mintToken: options?.mintToken,
 			auditEndpoint: '/api/viewer-events',
+		});
+		this.on('stateChange', (state) => {
+			if (state !== 'connected') this.clearPendingSwitch();
 		});
 	}
 
@@ -44,7 +58,7 @@ export class ViewerBridge extends ModuleBridge<
 	/** Answer a viewer that lost touch while this bridge still holds its window */
 	confirmConnection(caseId: string, accession: string): void {
 		if (this.state !== 'connected' || !this.config) return;
-		this.config = { ...this.config, caseId, accession };
+		if (!this.noteShownCase(caseId, accession)) return;
 		this.sendToModule(this.buildReconnectMessage(this.config));
 	}
 
@@ -52,15 +66,52 @@ export class ViewerBridge extends ModuleBridge<
 		return this.moduleWindow !== null && this.moduleWindow === viewerWindow;
 	}
 
-	/** Send a case change to an already-open viewer */
+	/** Ask an open viewer to change case. `caseShown` follows when it did, `caseSwitchOverdue` if it stays silent. */
 	sendCaseChange(caseId: string, accession: string): void {
 		if (this.state !== 'connected') return;
 		// Keep the config current: it is sent again if the viewer window is reloaded
 		if (this.config) this.config = { ...this.config, caseId, accession };
+		this.clearPendingSwitch();
+		this.pendingSwitch = { caseId, accession, overdue: false };
+		this.requestSwitch(caseId, accession, 2);
+	}
+
+	private requestSwitch(caseId: string, accession: string, attempts: number): void {
 		this.sendToModule({
 			type: 'orchestrator:case-change',
 			payload: { caseId, accession },
 		});
+		this.switchTimer = setTimeout(() => {
+			if (attempts > 1) {
+				this.requestSwitch(caseId, accession, attempts - 1);
+				return;
+			}
+			if (this.pendingSwitch) this.pendingSwitch.overdue = true;
+			this.emit('caseSwitchOverdue', { caseId, accession });
+		}, CASE_SWITCH_TIMEOUT_MS);
+	}
+
+	private clearPendingSwitch(): void {
+		if (this.switchTimer) clearTimeout(this.switchTimer);
+		this.switchTimer = null;
+		this.pendingSwitch = null;
+	}
+
+	/**
+	 * The viewer names the case it shows. While a switch is under way, a message
+	 * about another case is older than the switch and is ignored.
+	 */
+	private noteShownCase(caseId: string, accession: string): boolean {
+		if (this.pendingSwitch && !this.pendingSwitch.overdue && this.pendingSwitch.caseId !== caseId) return false;
+		this.clearPendingSwitch();
+		if (this.config) this.config = { ...this.config, caseId, accession };
+		this.emit('caseShown', { caseId, accession });
+		return true;
+	}
+
+	/** `viewer:case-loaded` has no accession: only a case found in the viewer's own search is unknown here */
+	private accessionOf(caseId: string): string {
+		return this.config?.caseId === caseId ? this.config.accession : caseId;
 	}
 
 	protected getModuleUrl(config: ViewerLaunchConfig): string {
@@ -118,7 +169,11 @@ export class ViewerBridge extends ModuleBridge<
 		switch (message.type) {
 			case 'viewer:heartbeat-ack':
 				break;
+			case 'viewer:case-change-ack':
+				this.noteShownCase(message.payload.caseId, message.payload.accession);
+				break;
 			case 'viewer:case-loaded':
+				if (!this.noteShownCase(message.payload.caseId, this.accessionOf(message.payload.caseId))) break;
 				this.emit('caseLoaded', message.payload);
 				break;
 			case 'viewer:error':

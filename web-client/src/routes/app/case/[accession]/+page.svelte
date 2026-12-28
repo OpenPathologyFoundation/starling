@@ -13,6 +13,8 @@
 	const viewerCurrentCase = $derived(viewerActivity?.accession ?? null);
 	const viewerSlideCount = $derived((viewerActivity?.moduleState.slideCount as number | undefined) ?? null);
 	const viewerLastError = $derived(viewerActivity?.lastError ?? null);
+	/** A switch the viewer has not confirmed: which case it shows is not certain */
+	const viewerSwitch = $derived(viewerActivity?.moduleState.caseSwitch ?? null);
 	const viewerIsOpen = $derived(viewerState === 'connected' || viewerState === 'launching');
 	const reportActivity = $derived(activityStore.getActivity('report-module'));
 	const reportIsVisible = $derived(Boolean(reportActivity?.visible));
@@ -22,12 +24,12 @@
 
 	/** Whether the viewer is actively showing this case */
 	const isViewerActiveForCase = $derived(
-		viewerIsOpen && viewerCurrentCase === accession
+		viewerIsOpen && viewerCurrentCase === accession && !viewerSwitch
 	);
 
-	/** Whether the viewer is open for a different case */
+	/** Whether the viewer is open for a different case, or not certainly for this one */
 	const isViewerOpenOtherCase = $derived(
-		viewerIsOpen && viewerCurrentCase !== accession
+		viewerIsOpen && !isViewerActiveForCase
 	);
 
 	/** Handle "Launch Viewer" button click */
@@ -76,6 +78,7 @@
 	const viewerButtonLabel = $derived.by(() => {
 		if (viewerState === 'launching') return 'Opening Viewer...';
 		if (viewerReconnect.isLooking) return 'Looking for viewer...';
+		if (viewerSwitch && !viewerSwitch.overdue) return 'Switching viewer...';
 		if (isViewerActiveForCase) return 'Viewer Active';
 		if (isViewerOpenOtherCase) return 'Switch in Viewer';
 		return 'Launch Viewer';
@@ -83,7 +86,8 @@
 
 	/** Button disabled when launching or already active for this case */
 	const viewerButtonDisabled = $derived(
-		viewerState === 'launching' || viewerReconnect.isLooking || isViewerActiveForCase
+		viewerState === 'launching' || viewerReconnect.isLooking || isViewerActiveForCase ||
+		Boolean(viewerSwitch && !viewerSwitch.overdue)
 	);
 
 	function confirmCaseSwitch(): void {
@@ -183,7 +187,7 @@
 		</div>
 	{/if}
 
-	{#if isViewerOpenOtherCase && viewerState === 'connected'}
+	{#if isViewerOpenOtherCase && viewerState === 'connected' && !viewerSwitch}
 		<div role="status" class="mx-6 mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-clinical-text">
 			The viewer is showing case <span class="font-mono font-semibold">{viewerCurrentCase}</span>, not this one.
 		</div>
@@ -250,7 +254,9 @@
 <ConfirmDialog
 	open={showCaseSwitchDialog}
 	title="Switch Viewer Case"
-	message="The viewer is currently showing case {viewerCurrentCase}. Switch to {accession}?"
+	message={viewerSwitch
+		? `The viewer has not yet confirmed the switch to case ${viewerSwitch.accession}. Switch to ${accession}?`
+		: `The viewer is currently showing case ${viewerCurrentCase}. Switch to ${accession}?`}
 	confirmLabel="Switch Case"
 	variant="warning"
 	onconfirm={confirmCaseSwitch}

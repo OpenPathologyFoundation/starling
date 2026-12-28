@@ -319,18 +319,23 @@ Orchestrator                                     Viewer
     │                                               │
     │  User confirms                                │
     │                                               │
-    │  CASE_SWITCH (newCaseId, jwt) ───────────────▶│
-    │                                               │
+    │  orchestrator:case-change (case) ────────────▶│
+    │                                               │  [Old case removed from the page]
     │  [5s timeout]                                 │
     │                                               │
-    │              ◀── CASE_SWITCH_ACK ─────────────│
+    │       ◀── viewer:case-change-ack (case) ──────│
     │                                               │
-    │  Update worklist state                        │
+    │  Show the case as active                      │
     │                                               │
     ▼                                               ▼
 ```
 
-If the viewer does not ACK within 5 seconds, the orchestrator retries once. On second failure, the orchestrator displays a warning: "Viewer may be out of sync. Consider reopening."
+If the viewer does not ACK within 5 seconds, the orchestrator retries once. On second failure, the orchestrator displays a warning on every page: the viewer did not confirm the switch and may still show the previous case; check the case number, or close the viewer and open it again.
+
+- **What the ACK means:** the slides and the patient header of the previous case are gone. It does not mean that the new slides are loaded; `viewer:case-loaded` says that, and `viewer:error` (`CASE_LOAD_FAILED`) says that they cannot be.
+- **The orchestrator shows what the viewer confirmed.** Until the ACK it keeps the previous case on record and calls neither case active. A confirmation that comes late clears the warning.
+- `viewer:case-loaded` for the requested case also counts as confirmation. For another case it means that the user changed the case inside the viewer: the orchestrator follows, and its case page names the case in the viewer. While a switch is under way, messages about other cases are older than the switch and are ignored.
+- **Not built:** the patient identifier and the fresh case-scoped JWT in the message (SYS-OVI-010, SYS-OVI-012). The viewer keeps its token, which is refreshed separately and is not limited to a case.
 
 ### 6.4 Reconnection After Orchestrator Reload
 
@@ -466,7 +471,7 @@ When the Session Awareness Service is unavailable:
 | Typed message protocol + seq numbers | SYS-OVI-005, SYS-OVI-008 | — |
 | Origin validation | SYS-OVI-006 | RC-OVI-001 |
 | Heartbeat protocol | SYS-OVI-007 | RC-OVI-002 |
-| Case switch confirmation | SYS-OVI-009, SYS-OVI-010, SYS-OVI-011 | RC-001-C (Viewer FMEA) |
+| Case switch confirmation | SYS-OVI-009, SYS-OVI-010, SYS-OVI-011, SYS-OVI-026 | RC-001-C, RC-014-D (Viewer FMEA) |
 | JWT 30-min lifetime | SYS-OVI-012 | — |
 | Proactive JWT refresh | SYS-OVI-013 | — |
 | JWT in memory only | SYS-OVI-014 | SC-001 (Viewer Cybersecurity) |
@@ -485,6 +490,7 @@ When the Session Awareness Service is unavailable:
 |:--------|:-----|:-------|:------------|
 | 1.0 | 2026-02-28 | Engineering | Initial OVI architecture |
 | 1.1 | 2026-12-27 | Engineering | §6.4: reconnect as built, started by the viewer's answer; sign-out ends the viewer |
+| 1.2 | 2026-12-27 | Engineering | §6.3: case switch confirmed by the viewer, as built |
 
 ---
 

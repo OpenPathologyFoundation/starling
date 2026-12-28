@@ -280,6 +280,95 @@ describe('ViewerBridge', () => {
 		});
 	});
 
+	describe('case switch confirmation (SYS-OVI-010, SYS-OVI-011)', () => {
+		let shown: string[];
+		let overdue: string[];
+
+		/** A message from the viewer */
+		function viewerSays(type: string, payload: unknown) {
+			const calls = vi.mocked(window.addEventListener).mock.calls.filter(([event]) => event === 'message');
+			const handler = calls[calls.length - 1][1] as (event: MessageEvent) => void;
+			handler({ data: { type, payload }, origin: 'http://localhost:5174', source: mockWindow } as unknown as MessageEvent);
+		}
+		const ack = (caseId: string) => viewerSays('viewer:case-change-ack', { caseId, accession: caseId });
+		const requests = () =>
+			vi.mocked(mockWindow.postMessage).mock.calls
+				.map(([m]) => m as { type: string; payload: { caseId: string } })
+				.filter((m) => m.type === 'orchestrator:case-change')
+				.map((m) => m.payload.caseId);
+
+		beforeEach(() => {
+			shown = [];
+			overdue = [];
+			bridge.on('caseShown', (d) => shown.push(d.caseId));
+			bridge.on('caseSwitchOverdue', (d) => overdue.push(d.caseId));
+			bridge.launch(launchConfig('A'));
+			simulateViewerReady(bridge, mockWindow);
+		});
+
+		it('asks once when the viewer confirms', () => {
+			bridge.sendCaseChange('B', 'B');
+			expect(shown).toEqual([]);
+			ack('B');
+			vi.advanceTimersByTime(20000);
+			expect(shown).toEqual(['B']);
+			expect(requests()).toEqual(['B']);
+			expect(overdue).toEqual([]);
+		});
+
+		it('asks again after 5 seconds and gives up after 10', () => {
+			bridge.sendCaseChange('B', 'B');
+			vi.advanceTimersByTime(4900);
+			expect(requests()).toEqual(['B']);
+			vi.advanceTimersByTime(200);
+			expect(requests()).toEqual(['B', 'B']);
+			expect(overdue).toEqual([]);
+			vi.advanceTimersByTime(5000);
+			expect(overdue).toEqual(['B']);
+			vi.advanceTimersByTime(20000);
+			expect(requests()).toHaveLength(2);
+			expect(shown).toEqual([]);
+		});
+
+		it('accepts a confirmation that comes late, and a loaded case as confirmation', () => {
+			bridge.sendCaseChange('B', 'B');
+			vi.advanceTimersByTime(10000);
+			ack('B');
+			expect(shown).toEqual(['B']);
+
+			bridge.sendCaseChange('C', 'C');
+			viewerSays('viewer:case-loaded', { caseId: 'C', slideCount: 1 });
+			vi.advanceTimersByTime(10000);
+			expect(shown).toEqual(['B', 'C']);
+			expect(overdue).toEqual(['B']);
+		});
+
+		it('ignores messages about another case while a switch is under way', () => {
+			bridge.sendCaseChange('B', 'B');
+			bridge.sendCaseChange('C', 'C');
+			ack('B');
+			viewerSays('viewer:case-loaded', { caseId: 'A', slideCount: 1 });
+			expect(shown).toEqual([]);
+			ack('C');
+			expect(shown).toEqual(['C']);
+		});
+
+		it('believes the viewer about its case when the switch is overdue', () => {
+			bridge.sendCaseChange('B', 'B');
+			vi.advanceTimersByTime(10000);
+			viewerSays('viewer:case-loaded', { caseId: 'A', slideCount: 1 });
+			expect(shown).toEqual(['A']);
+		});
+
+		it('stops asking when the viewer is closed', () => {
+			bridge.sendCaseChange('B', 'B');
+			bridge.close();
+			vi.advanceTimersByTime(20000);
+			expect(requests()).toHaveLength(1);
+			expect(overdue).toEqual([]);
+		});
+	});
+
 	describe('re-launch behavior', () => {
 		it('launch() while connected should close old window and open new', () => {
 			bridge.launch(launchConfig('S260005'));
