@@ -1,5 +1,7 @@
 package com.starling.auth.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.starling.auth.dto.ViewerEventDtos.ViewerEvent;
 import com.starling.auth.model.Identity;
 import com.starling.auth.model.db.AuditEventEntity;
@@ -9,6 +11,7 @@ import com.starling.auth.repository.IdentityRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
@@ -21,12 +24,15 @@ public class AuthAuditService {
 
     private final AuditEventRepository auditEventRepository;
     private final IdentityRepository identityRepository;
+    private final ObjectMapper objectMapper;
 
     public AuthAuditService(
             AuditEventRepository auditEventRepository,
-            IdentityRepository identityRepository) {
+            IdentityRepository identityRepository,
+            ObjectMapper objectMapper) {
         this.auditEventRepository = auditEventRepository;
         this.identityRepository = identityRepository;
+        this.objectMapper = objectMapper;
     }
 
     public void recordLoginSuccess(Identity identity) {
@@ -179,6 +185,14 @@ public class AuthAuditService {
         auditEventRepository.save(event);
     }
 
+    /** Whether {@code identityId} is the identity that is signed in */
+    public boolean isIdentity(Identity signedIn, String identityId) {
+        return identityRepository
+                .findByProviderIdAndExternalSubject(signedIn.getProviderId(), signedIn.getExternalSubject())
+                .map(stored -> stored.getIdentityId().toString().equals(identityId))
+                .orElse(false);
+    }
+
     public void recordViewerEvent(Identity actor, ViewerEvent viewerEvent, HttpServletRequest request) {
         AuditEventEntity event = baseEvent(actor, viewerEvent.eventType(), "SUCCESS", request);
         event.setTargetEntityType("CASE");
@@ -189,8 +203,13 @@ public class AuthAuditService {
             event.setOccurredAt(viewerEvent.occurredAt().atOffset(ZoneOffset.UTC));
         }
 
+        // What the server knows is written last, so that viewer metadata cannot replace it
         Map<String, Object> meta = new HashMap<>();
+        if (viewerEvent.metadata() != null) {
+            meta.putAll(viewerEvent.metadata());
+        }
         meta.put("source", "viewer");
+        meta.put("receivedAt", Instant.now().toString());
         meta.put("caseId", viewerEvent.caseId());
         if (viewerEvent.accessionNumber() != null) {
             meta.put("accessionNumber", viewerEvent.accessionNumber());
@@ -198,12 +217,21 @@ public class AuthAuditService {
         if (viewerEvent.slideId() != null) {
             meta.put("slideId", viewerEvent.slideId());
         }
-        if (viewerEvent.metadata() != null) {
-            meta.putAll(viewerEvent.metadata());
-        }
         event.setMetadata(meta);
 
-        auditEventRepository.save(event);
+        if (viewerEvent.eventId() == null) {
+            auditEventRepository.save(event);
+        } else {
+            auditEventRepository.insertOnce(viewerEvent.eventId(), event, toJson(meta));
+        }
+    }
+
+    private String toJson(Map<String, Object> value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Audit metadata cannot be written as JSON", e);
+        }
     }
 
     private AuditEventEntity baseEvent(Identity identity, String eventType, String outcome, HttpServletRequest request) {

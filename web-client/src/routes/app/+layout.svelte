@@ -8,7 +8,7 @@
     import { authStore } from "$lib/stores/auth.svelte";
     import { idleStore } from "$lib/stores/idle.svelte";
     import { viewerStore } from "$lib/stores/viewer.svelte";
-    import { activityStore } from "$lib/stores/activity.svelte";
+    import { signOut } from "$lib/sign-out";
     import { viewerReconnect } from "$lib/stores/viewer-reconnect.svelte";
     import IdleWarningModal from "$lib/components/IdleWarningModal.svelte";
     import ViewerSwitchWarning from "$lib/components/ViewerSwitchWarning.svelte";
@@ -47,6 +47,11 @@
 
     // Derive user display from auth store
     const userColor = "bg-blue-600";
+
+    function handleSignOut(event: MouseEvent): void {
+        event.preventDefault();
+        void signOut();
+    }
 
     // Navigation active state helper
     function isActive(path: string): boolean {
@@ -172,7 +177,7 @@
                         </a>
                         <a
                             href="/auth/logout"
-                            onclick={() => activityStore.endViewerSession()}
+                            onclick={handleSignOut}
                             class="block px-4 py-2 text-sm text-red-500 dark:text-red-400 hover:bg-red-500/10"
                         >
                             Sign Out
@@ -417,7 +422,7 @@
             <!-- Sign Out -->
             <a
                 href="/auth/logout"
-                onclick={() => activityStore.endViewerSession()}
+                onclick={handleSignOut}
                 class="p-2 rounded-lg text-clinical-muted hover:text-red-500 dark:hover:text-red-400 hover:bg-red-500/10 transition-all mb-2"
                 title="Sign Out"
             >

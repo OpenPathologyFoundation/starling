@@ -236,6 +236,8 @@ public final class StarlingJwtVerifier {
 
 The web-client orchestrator batches audit events from the viewer window and flushes them to `POST /api/viewer-events`. Each event is validated against an allowlist (`VIEWER_CASE_OPENED`, `VIEWER_SLIDE_VIEWED`, `VIEWER_CASE_CLOSED`, `VIEWER_ANNOTATION_CREATED`) and persisted to the `iam.audit_event` table with full actor context from the authenticated session.
 
+Delivery can be late or repeated: an event with an `eventId` is stored once, and `metadata.receivedAt` holds the time of receipt. If the batch names a `userId` other than the signed-in identity, it is refused with `409`.
+
 ## Running behind a reverse proxy
 
 When deployed behind the nginx reverse proxy (at `localhost:8443`), the auth-system needs to trust forwarded headers so that Spring constructs correct OIDC redirect URIs:

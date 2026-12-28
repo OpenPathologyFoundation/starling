@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { activityStore } from '$lib/stores/activity.svelte';
+import { signOut } from '$lib/sign-out';
 
 class IdleStore {
 	idleTimeoutMs = $state(15 * 60 * 1000);
@@ -47,8 +47,7 @@ class IdleStore {
 
 		if (elapsed >= this.idleTimeoutMs) {
 			this.destroy();
-			activityStore.endViewerSession();
-			window.location.href = '/auth/logout';
+			void signOut();
 			return;
 		}
 

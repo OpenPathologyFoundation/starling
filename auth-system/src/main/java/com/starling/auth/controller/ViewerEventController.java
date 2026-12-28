@@ -8,6 +8,7 @@ import com.starling.auth.service.AuthAuditService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +21,9 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * The viewer window sends events (case opened, slide viewed, case closed) via
  * postMessage to the orchestrator. The orchestrator's ViewerBridge batches them
- * and flushes here every 5 seconds.
+ * and flushes here every 5 seconds. A viewer that closes sends what is still
+ * unconfirmed itself. Any 2xx answer confirms the batch; after another answer the
+ * same events come again, so an event ID is stored only once.
  *
  * Authentication: session cookie (same as all Starling endpoints).
  * The actor is always the authenticated session principal, not a field in the request.
@@ -49,6 +52,13 @@ public class ViewerEventController {
 
         if (batch.events() == null || batch.events().isEmpty()) {
             return ResponseEntity.noContent().build();
+        }
+
+        // Events can arrive late, when another user has signed in to this browser
+        if (batch.userId() != null && !auditService.isIdentity(identity, batch.userId())) {
+            log.warn("[ViewerEvent] Refused {} events of identity {}: {} is signed in",
+                    batch.events().size(), batch.userId(), identity.getExternalSubject());
+            return ResponseEntity.status(HttpStatus.CONFLICT).build();
         }
 
         int accepted = 0;

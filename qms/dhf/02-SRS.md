@@ -80,6 +80,7 @@ trace_destination: TP-001 (Test Plan)
 | :--- | :--- | :--- | :--- |
 | **SYS-AUD-001** | The system shall record authentication and authorization-relevant events with sufficient context for auditing (who/what/when/outcome). | UN-AUTHN-006, UN-AUTHZ-007 | Test |
 | **SYS-AUD-002** | The system shall provide a database schema to store audit events with correlation and structured metadata. | UN-AUTHN-006, UN-AUTHZ-007 | Inspection |
+| **SYS-AUD-003** | The system shall store a viewer audit event that is delivered late or more than once exactly once, with the time it occurred and the time it was received, and shall refuse events of another user than the one who is signed in. | UN-AUTHZ-007 | Test |
 
 ## 1.7 Data Management Requirements
 
@@ -189,6 +190,7 @@ Requirements for the cross-window communication bridge between the Starling web 
 | **SYS-OVI-019** | A reconnect shall never change the case in the viewer. If the orchestrator shows another case than the viewer, it shall name the viewer's case and require confirmation (SYS-OVI-009) before switching the viewer. | UN-OVI-003, UN-OVI-006 | Test |
 | **SYS-OVI-020** | The viewer shall be capable of operating in standalone mode (launched directly, without an orchestrator) for scenarios where the orchestrator is unavailable or not used (education, demo, testing). | UN-OVI-005 | Test |
 | **SYS-OVI-025** | When the user signs out, or is signed out for inactivity, the orchestrator shall end the open viewer, which shall then remove the slides. | N/A (Security) | Test |
+| **SYS-OVI-027** | The orchestrator shall confirm a viewer audit event to the viewer only when the server has stored it, shall retry a delivery that failed, and shall wait up to 2 seconds for outstanding events when the user signs out. | UN-AUTHZ-007, UN-OVI-006 | Test |
 
 ### 1.11.6 Session Awareness Service Integration
 

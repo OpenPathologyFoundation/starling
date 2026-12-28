@@ -20,6 +20,8 @@ export type OrchestratorBaseMessage =
 	| { type: 'orchestrator:logout'; payload: Record<string, never> };
 
 export interface ModuleAuditEvent {
+	/** Makes repeated delivery safe: the server stores each ID once */
+	eventId?: string;
 	eventType: string;
 	occurredAt: string;
 	metadata?: Record<string, unknown>;

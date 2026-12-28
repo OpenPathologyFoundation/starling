@@ -118,19 +118,20 @@ The `viewerStore` tracks the viewer lifecycle:
 - `orchestrator:case-change` — switch to a different case
 - `orchestrator:logout` — session ending, viewer should show overlay
 - `orchestrator:heartbeat` — periodic keepalive (every 5s)
+- `orchestrator:audit-ack` — these audit events are stored; the viewer keeps them until then
 
 **Viewer to Orchestrator:**
 - `viewer:ready` — viewer has mounted and is waiting for init
 - `viewer:heartbeat-ack` — response to heartbeat
 - `viewer:case-loaded` — case loaded successfully with slide count
 - `viewer:error` — error occurred in viewer
-- `viewer:audit-event` — batched audit events for backend persistence
+- `viewer:audit-event` — an audit event with its ID; may be sent again until confirmed
 
 ### Audit Event Pipeline
 
 Viewer audit events flow: **viewer window** -> `postMessage` -> **orchestrator (ViewerBridge)** -> batched `POST /api/viewer-events` -> **auth-system** -> `audit_event` table.
 
-The `ViewerBridge` batches events for 5 seconds before flushing to the backend.
+The `ViewerBridge` batches events for 5 seconds before flushing to the backend, and retries until the server has stored them. Only then does it confirm them to the viewer. The server stores each event ID once, so sending again is safe. See SDS 06 §6.6.
 
 ### CSRF Protection
 
@@ -142,7 +143,7 @@ The `src/lib/csrf.ts` module provides two helpers:
 
 These are used in:
 - `viewer.svelte.ts` → `mintToken()` (POST `/auth/token`)
-- `viewer-bridge.ts` → `flushAuditEvents()` (POST `/api/viewer-events`)
+- `bridges/module-bridge.ts` → `flushAuditEvents()` (POST `/api/viewer-events`)
 - `admin.svelte.ts` → `fetchJson()` (all admin POST/PUT/DELETE/PATCH calls)
 
 ## Environment Variables
