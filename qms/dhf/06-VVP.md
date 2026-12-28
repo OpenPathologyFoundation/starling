@@ -64,6 +64,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-AUTHZ-012` | Token augmentation with `roles`, `permissions`, and `starling_authz_version` (`YYYY.MM.DD+<short-hash>`, 10 min TTL) | Analysis/Test | Token claim inspection in integration test; inspection of short-lived token policy (no per-token revocation) in `qms/dhf/04-SDS/02-AuthZ-Architecture.md` |
 | `SYS-AUD-002` | Audit-event schema exists | Inspection | Flyway `V1__init_schema.sql` (`iam.audit_event`) |
 | `SYS-AUD-003` | Viewer events stored once, with both times; events of another user refused | Integration test (database) | `ViewerEventControllerTest` |
+| `SYS-AUD-004` | Viewer events about cases only; slides dropped | Integration test (database) | `ViewerEventControllerTest.storesNothingAboutSlides` |
 | `SYS-DATA-001` | Flyway-managed schema at startup | Integration + manual | Flyway logs; `flyway_schema_history` table |
 | `SYS-SEC-010` | No committed secrets; env/secret store | Inspection | `.gitignore` + configuration review; no secrets in DHF |
 

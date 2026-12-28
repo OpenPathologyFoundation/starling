@@ -34,16 +34,14 @@ export interface InitPayload extends BaseInitPayload {
 	auditEndpoint?: string;
 }
 
-/** Audit event reported by the viewer */
+/** Audit event reported by the viewer: about a case, never about a slide (SYS-AUD-004) */
 export interface ViewerAuditEvent extends ModuleAuditEvent {
 	/** Given by the viewer; the same record sent twice is stored once. Older viewers send none. */
 	eventId?: string;
 	/** Event type */
-	eventType: 'VIEWER_CASE_OPENED' | 'VIEWER_SLIDE_VIEWED' | 'VIEWER_CASE_CLOSED' | 'VIEWER_ANNOTATION_CREATED';
+	eventType: 'VIEWER_CASE_OPENED' | 'VIEWER_CASE_CLOSED' | 'VIEWER_ANNOTATION_CREATED';
 	/** Case identifier */
 	caseId: string;
-	/** Slide identifier (null for case-level events) */
-	slideId?: string;
 	/** Accession number */
 	accessionNumber: string;
 	/** When the event occurred (ISO 8601) */

@@ -237,7 +237,6 @@ interface BridgeReconnectPayload {
 interface AuditEventPayload {
   eventType: string;
   caseId: string;
-  slideId?: string;
   metadata: Record<string, unknown>;
 }
 ```
@@ -406,6 +405,7 @@ Viewer                        Orchestrator                    Server
   │ [forgotten]                   │                             │
 ```
 
+- **Cases, not slides.** The events say which case was opened and closed. Which slides were viewed is navigation, which the Digital Viewer Module Specification (§10.4) keeps out of the audit record. The server drops a slide event of an older viewer and still confirms it, so that it is not sent again. Of the viewer's metadata it stores only `slideCount`.
 - **Same event twice is harmless.** The viewer gives each event a random ID, which is the primary key of `iam.audit_event`. A stored event is never changed.
 - **The orchestrator** retries after 5 seconds, then at growing intervals up to a minute. A redirect to the login page counts as failure. On sign-out it waits up to 2 seconds for outstanding events before the session ends.
 - **The viewer** sends unconfirmed events again after a reconnect (§6.4), and every 30 seconds while connected. When its window closes or its session ends, it sends them to the server itself, with the session cookie and only to its own origin.
@@ -503,6 +503,7 @@ When the Session Awareness Service is unavailable:
 | Reconnect handshake | SYS-OVI-018, SYS-OVI-019 | RC-OVI-002 |
 | Sign-out ends the viewer | SYS-OVI-025 | — |
 | Audit events confirmed once stored | SYS-OVI-027, SYS-AUD-003 | RISK-006 |
+| Audit events about cases, not slides | SYS-AUD-004 | — |
 | Session Service optional | SYS-OVI-021, SYS-OVI-024 | — |
 | WebSocket reconnect with backoff | SYS-OVI-022 | — |
 | WebSocket heartbeat (30s) | SYS-OVI-023 | — |
@@ -515,6 +516,7 @@ When the Session Awareness Service is unavailable:
 | 1.1 | 2026-12-27 | Engineering | §6.4: reconnect as built, started by the viewer's answer; sign-out ends the viewer |
 | 1.2 | 2026-12-27 | Engineering | §6.3: case switch confirmed by the viewer, as built |
 | 1.3 | 2026-12-28 | Engineering | Added §6.6: audit events are kept until stored |
+| 1.4 | 2026-12-28 | Engineering | §6.6: slides viewed are no longer recorded |
 
 ---
 

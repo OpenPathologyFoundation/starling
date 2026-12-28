@@ -3,6 +3,7 @@ package com.starling.auth.dto;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -15,21 +16,19 @@ public final class ViewerEventDtos {
     private ViewerEventDtos() {}
 
     /**
-     * A single viewer audit event.
+     * A single viewer audit event. It is about a case; it has no field for a slide (SYS-AUD-004).
      *
      * @param eventId         Given by the viewer; an event sent again with the same ID is stored once (null from older viewers)
-     * @param eventType       One of VIEWER_CASE_OPENED, VIEWER_SLIDE_VIEWED, VIEWER_CASE_CLOSED, VIEWER_ANNOTATION_CREATED
+     * @param eventType       One of VIEWER_CASE_OPENED, VIEWER_CASE_CLOSED, VIEWER_ANNOTATION_CREATED
      * @param caseId          Case identifier
-     * @param slideId         Slide identifier (null for case-level events)
      * @param accessionNumber Accession number of the case
      * @param occurredAt      When the event occurred in the viewer (ISO 8601)
-     * @param metadata        Additional event-specific metadata (slide count, duration, etc.)
+     * @param metadata        Additional metadata; only the keys in ALLOWED_METADATA are stored
      */
     public record ViewerEvent(
             UUID eventId,
             String eventType,
             String caseId,
-            String slideId,
             String accessionNumber,
             Instant occurredAt,
             Map<String, Object> metadata
@@ -49,8 +48,10 @@ public final class ViewerEventDtos {
     /** Allowed viewer event types for validation */
     public static final List<String> ALLOWED_EVENT_TYPES = List.of(
             "VIEWER_CASE_OPENED",
-            "VIEWER_SLIDE_VIEWED",
             "VIEWER_CASE_CLOSED",
             "VIEWER_ANNOTATION_CREATED"
     );
+
+    /** Viewer metadata that is stored. Anything else is dropped: it could tell which slides were viewed. */
+    public static final Set<String> ALLOWED_METADATA = Set.of("slideCount");
 }

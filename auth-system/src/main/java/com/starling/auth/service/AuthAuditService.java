@@ -2,6 +2,7 @@ package com.starling.auth.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.starling.auth.dto.ViewerEventDtos;
 import com.starling.auth.dto.ViewerEventDtos.ViewerEvent;
 import com.starling.auth.model.Identity;
 import com.starling.auth.model.db.AuditEventEntity;
@@ -207,15 +208,13 @@ public class AuthAuditService {
         Map<String, Object> meta = new HashMap<>();
         if (viewerEvent.metadata() != null) {
             meta.putAll(viewerEvent.metadata());
+            meta.keySet().retainAll(ViewerEventDtos.ALLOWED_METADATA);
         }
         meta.put("source", "viewer");
         meta.put("receivedAt", Instant.now().toString());
         meta.put("caseId", viewerEvent.caseId());
         if (viewerEvent.accessionNumber() != null) {
             meta.put("accessionNumber", viewerEvent.accessionNumber());
-        }
-        if (viewerEvent.slideId() != null) {
-            meta.put("slideId", viewerEvent.slideId());
         }
         event.setMetadata(meta);
 

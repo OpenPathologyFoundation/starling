@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,58 +53,73 @@ class ViewerEventControllerTest {
     @Test
     void storesAnEventOnceUnderItsId() throws Exception {
         UUID id = UUID.randomUUID();
-        send(user.getIdentityId(), event(id, "S1", "")).andExpect(status().isNoContent());
-        send(user.getIdentityId(), event(id, "S1", ""), event(UUID.randomUUID(), "S2", ""))
+        send(user.getIdentityId(), event(id, "C1", "")).andExpect(status().isNoContent());
+        send(user.getIdentityId(), event(id, "C1", ""), event(UUID.randomUUID(), "C2", ""))
                 .andExpect(status().isNoContent());
 
         assertEquals(2, auditEvents.count());
         AuditEventEntity stored = auditEvents.findById(id).orElseThrow();
         assertEquals(Instant.parse(WHEN), stored.getOccurredAt().toInstant());
-        assertEquals("VIEWER_SLIDE_VIEWED", stored.getEventType());
+        assertEquals("VIEWER_CASE_OPENED", stored.getEventType());
         assertEquals(user.getIdentityId(), stored.getActorIdentityId());
         assertEquals("me", stored.getActorExternalSubject());
         assertEquals("CASE", stored.getTargetEntityType());
         assertEquals("SUCCESS", stored.getOutcome());
         assertEquals("127.0.0.1", stored.getIpAddress());
-        assertEquals("S1", stored.getMetadata().get("slideId"));
+        assertEquals("C1", stored.getMetadata().get("caseId"));
         assertNotNull(stored.getMetadata().get("receivedAt"));
     }
 
     @Test
     void doesNotChangeAStoredEvent() throws Exception {
         UUID id = UUID.randomUUID();
-        send(user.getIdentityId(), event(id, "S1", ""));
-        send(user.getIdentityId(), event(id, "S2", "")).andExpect(status().isNoContent());
-        assertEquals("S1", auditEvents.findById(id).orElseThrow().getMetadata().get("slideId"));
+        send(user.getIdentityId(), event(id, "C1", ""));
+        send(user.getIdentityId(), event(id, "C2", "")).andExpect(status().isNoContent());
+        assertEquals("C1", auditEvents.findById(id).orElseThrow().getMetadata().get("caseId"));
     }
 
     @Test
     void refusesEventsOfAnotherUser() throws Exception {
-        send(UUID.randomUUID(), event(UUID.randomUUID(), "S1", "")).andExpect(status().isConflict());
+        send(UUID.randomUUID(), event(UUID.randomUUID(), "C1", "")).andExpect(status().isConflict());
         assertEquals(0, auditEvents.count());
     }
 
     @Test
     void metadataFromTheViewerCannotReplaceTheCaseOrTheSource() throws Exception {
         UUID id = UUID.randomUUID();
-        send(user.getIdentityId(), event(id, "S1", "\"slideCount\":3,\"caseId\":\"other\",\"source\":\"other\""));
+        send(user.getIdentityId(), event(id, "C1", "\"slideCount\":3,\"caseId\":\"other\",\"source\":\"other\""));
         var metadata = auditEvents.findById(id).orElseThrow().getMetadata();
         assertEquals("C1", metadata.get("caseId"));
         assertEquals("viewer", metadata.get("source"));
         assertEquals(3, metadata.get("slideCount"));
     }
 
+    /** SYS-AUD-004. The answer confirms the batch, or an older viewer would send the slide again and again. */
+    @Test
+    void storesNothingAboutSlides() throws Exception {
+        UUID opened = UUID.randomUUID();
+        send(user.getIdentityId(),
+                event(UUID.randomUUID(), "C1", "").replace("VIEWER_CASE_OPENED", "VIEWER_SLIDE_VIEWED"),
+                event(opened, "C1", "\"slideCount\":3,\"slideId\":\"S1\",\"viewport\":\"1,2\"")
+                        .replace("\"caseId\"", "\"slideId\":\"S1\",\"caseId\""))
+                .andExpect(status().isNoContent());
+
+        assertEquals(1, auditEvents.count());
+        assertEquals(Set.of("slideCount", "caseId", "accessionNumber", "source", "receivedAt"),
+                auditEvents.findById(opened).orElseThrow().getMetadata().keySet());
+    }
+
     @Test
     void stillAcceptsOlderClientsWithoutIds() throws Exception {
-        send(null, event(null, "S1", "")).andExpect(status().isNoContent());
+        send(null, event(null, "C1", "")).andExpect(status().isNoContent());
         assertEquals(1, auditEvents.count());
     }
 
-    private static String event(UUID id, String slide, String metadata) {
+    private static String event(UUID id, String caseId, String metadata) {
         return """
-                {%s"eventType":"VIEWER_SLIDE_VIEWED","caseId":"C1","accessionNumber":"C1","slideId":"%s",
+                {%s"eventType":"VIEWER_CASE_OPENED","caseId":"%s","accessionNumber":"C1",
                  "occurredAt":"%s","metadata":{%s}}
-                """.formatted(id == null ? "" : "\"eventId\":\"" + id + "\",", slide, WHEN, metadata);
+                """.formatted(id == null ? "" : "\"eventId\":\"" + id + "\",", caseId, WHEN, metadata);
     }
 
     private ResultActions send(UUID userId, String... events) throws Exception {
