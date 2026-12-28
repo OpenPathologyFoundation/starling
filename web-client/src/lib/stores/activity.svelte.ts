@@ -6,6 +6,7 @@ import type {
 	ActivityContext,
 	ActivityDefinition,
 	ActivityInstance,
+	PendingCaseSwitch,
 	ReportActivityContext,
 	ViewerActivityContext,
 } from '$lib/types/activity';
@@ -113,13 +114,7 @@ class ActivityStore {
 		const activity = this.getActivity(activityId);
 		if (!activity?.bridge || activity.status !== 'connected') return;
 		if (activityId === 'pelican-viewer') {
-			(activity.bridge as ViewerBridge).sendCaseChange(caseId, accession);
-			this.update(activityId, {
-				caseId,
-				accession,
-				moduleState: { ...activity.moduleState, slideCount: undefined },
-				lastError: null,
-			});
+			this.switchViewerCase(activity, caseId, accession);
 			return;
 		}
 		activity.bridge.sendContextUpdate('case', { caseId, accession });
@@ -128,6 +123,18 @@ class ActivityStore {
 			accession,
 			lastError: null,
 		});
+	}
+
+	/** The activity keeps the case the viewer last confirmed until it confirms the new one. */
+	private switchViewerCase(viewer: ActivityInstance, caseId: string, accession: string): void {
+		const pending = viewer.moduleState.caseSwitch;
+		if (pending?.caseId === caseId && !pending.overdue) return;
+		this.update(viewer.activityId, {
+			moduleState: { ...viewer.moduleState, caseSwitch: { caseId, accession, overdue: false } },
+			lastError: null,
+			visible: true,
+		});
+		(viewer.bridge as ViewerBridge).sendCaseChange(caseId, accession);
 	}
 
 	attachIframeTarget(activityId: string, targetWindow: Window | null): void {
@@ -172,7 +179,6 @@ class ActivityStore {
 		if (existing?.status === 'connected') {
 			const bridge = existing.bridge as ViewerBridge;
 			if (!bridge.isAttachedTo(viewerWindow)) return;
-			this.update(VIEWER_ACTIVITY_ID, { caseId: hello.caseId, accession: hello.accession });
 			bridge.confirmConnection(hello.caseId, hello.accession);
 			return;
 		}
@@ -240,22 +246,11 @@ class ActivityStore {
 				existing.bridge.close();
 				existing.bridge.destroy();
 				this.register(activityId, createEmptyActivity(activityId));
-			} else if (existing.caseId === context.caseId) {
+			} else if (existing.caseId === context.caseId && !existing.moduleState.caseSwitch) {
 				this.setFocus(activityId);
 				return;
 			} else {
-				(existing.bridge as ViewerBridge).sendCaseChange(context.caseId, context.accession);
-				this.update(activityId, {
-					caseId: context.caseId,
-					accession: context.accession,
-					moduleState: {
-						...existing.moduleState,
-						mode: requestedMode,
-						slideCount: undefined,
-					},
-					lastError: null,
-					visible: true,
-				});
+				this.switchViewerCase(existing, context.caseId, context.accession);
 				return;
 			}
 		}
@@ -304,6 +299,11 @@ class ActivityStore {
 		});
 	}
 
+	private setCaseSwitch(activityId: string, caseSwitch: PendingCaseSwitch | undefined): void {
+		const current = this.getActivity(activityId) ?? createEmptyActivity(activityId);
+		this.update(activityId, { moduleState: { ...current.moduleState, caseSwitch } });
+	}
+
 	private createViewerBridge(activityId: string): ViewerBridge {
 		const bridge = new ViewerBridge({
 			mintToken: () => this.mintToken(),
@@ -312,7 +312,22 @@ class ActivityStore {
 		bridge.on('stateChange', (status) => {
 			this.update(activityId, { status });
 			if (status === 'connected') sessionStorage.setItem(VIEWER_OPEN_KEY, '1');
-			if (status === 'closed') sessionStorage.removeItem(VIEWER_OPEN_KEY);
+			if (status === 'closed') {
+				sessionStorage.removeItem(VIEWER_OPEN_KEY);
+				this.setCaseSwitch(activityId, undefined);
+			}
+		});
+		bridge.on('caseShown', ({ caseId, accession }) => {
+			const current = this.getActivity(activityId) ?? createEmptyActivity(activityId);
+			const slideCount = current.caseId === caseId ? current.moduleState.slideCount : undefined;
+			this.update(activityId, {
+				caseId,
+				accession,
+				moduleState: { ...current.moduleState, slideCount, caseSwitch: undefined },
+			});
+		});
+		bridge.on('caseSwitchOverdue', (request) => {
+			this.setCaseSwitch(activityId, { ...request, overdue: true });
 		});
 		bridge.on('caseLoaded', (data) => {
 			const current = this.getActivity(activityId) ?? createEmptyActivity(activityId);
@@ -321,6 +336,7 @@ class ActivityStore {
 					...current.moduleState,
 					slideCount: data.slideCount,
 				},
+				lastError: null,
 			});
 		});
 		bridge.on('viewerError', (lastError) => {

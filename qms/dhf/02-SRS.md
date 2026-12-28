@@ -168,6 +168,7 @@ Requirements for the cross-window communication bridge between the Starling web 
 | **SYS-OVI-009** | When the user selects a different case in the worklist while the viewer is open, the orchestrator shall display a confirmation dialog before sending `CASE_SWITCH` to the viewer. | UN-OVI-003 | Test |
 | **SYS-OVI-010** | The `CASE_SWITCH` message shall carry the new case ID, patient identifier, and a fresh JWT scoped to the new case. The viewer shall acknowledge receipt with `CASE_SWITCH_ACK`. | UN-OVI-003, UN-OVI-004 | Test |
 | **SYS-OVI-011** | If the viewer does not acknowledge `CASE_SWITCH` within 5 seconds, the orchestrator shall retry once and, on second failure, display a warning that the viewer may be out of sync. | UN-OVI-007 | Test |
+| **SYS-OVI-026** | The orchestrator shall show a case as open in the viewer only when the viewer has confirmed it. Until then, and after the warning of SYS-OVI-011, it shall show no case as active. It shall follow a case change made inside the viewer. | UN-OVI-003, UN-OVI-007 | Test |
 
 ### 1.11.4 JWT Provisioning and Refresh
 

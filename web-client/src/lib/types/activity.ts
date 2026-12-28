@@ -42,7 +42,15 @@ export interface ReportActivityContext {
 
 export type ActivityContext = ViewerActivityContext | ReportActivityContext;
 
+/** A case switch the viewer has not confirmed. `overdue`: the user is warned. */
+export interface PendingCaseSwitch {
+	caseId: string;
+	accession: string;
+	overdue: boolean;
+}
+
 export interface ActivityModuleState {
+	caseSwitch?: PendingCaseSwitch;
 	slideCount?: number;
 	mode?: ViewerMode;
 	[key: string]: unknown;

@@ -11,6 +11,7 @@
     import { activityStore } from "$lib/stores/activity.svelte";
     import { viewerReconnect } from "$lib/stores/viewer-reconnect.svelte";
     import IdleWarningModal from "$lib/components/IdleWarningModal.svelte";
+    import ViewerSwitchWarning from "$lib/components/ViewerSwitchWarning.svelte";
 
     // Redirect to /logged-out when auth fails (covers back-button after sign-out)
     $effect(() => {
@@ -181,6 +182,8 @@
             </div>
         </div>
     </header>
+
+    <ViewerSwitchWarning />
 
     <div class="flex flex-1 overflow-hidden relative">
         <!-- [B] LEFT NAVIGATION RAIL (Slim Fixed Width) -->
