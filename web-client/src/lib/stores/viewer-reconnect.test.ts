@@ -75,7 +75,7 @@ describe('taking back an open viewer', () => {
 
 		expect(viewerActivity()).toMatchObject({ caseId: 'S26-0003', accession: 'S26-0003', moduleState: { slideCount: 2 } });
 		expect(sent(viewer, 'orchestrator:reconnect')).toEqual([
-			{ token: 'fresh-token', caseId: 'S26-0003', accession: 'S26-0003', userId: ME },
+			{ token: 'fresh-token', caseId: 'S26-0003', accession: 'S26-0003', userId: ME, auditEndpoint: '/api/viewer-events' },
 		]);
 		expect(sent(viewer, 'orchestrator:init')).toEqual([]);
 		expect(sent(viewer, 'orchestrator:case-change')).toEqual([]);

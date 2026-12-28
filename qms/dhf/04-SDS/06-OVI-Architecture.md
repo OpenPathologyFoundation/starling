@@ -392,6 +392,28 @@ Token issued (T=0)                  Refresh (T=22.5m)    Expiry (T=30m)
 
 If the bridge is down at refresh time, the orchestrator queues the refresh and sends it immediately upon reconnection. If the token expires before reconnection, the viewer displays a non-blocking banner but does not close — tiles already cached in the OpenSeadragon tile cache remain viewable.
 
+### 6.6 Audit Events
+
+A viewer audit event passes through two pages before it reaches the database, and either page can be reloaded, closed or refused by the server on the way. So the viewer keeps each event until it is known to be stored.
+
+```
+Viewer                        Orchestrator                    Server
+  │ viewer:audit-event (id) ─────▶│                             │
+  │ [kept in memory]              │  up to 5 s, then a batch    │
+  │                               │ POST /api/viewer-events ───▶│ INSERT … ON CONFLICT (event_id)
+  │                               │◀──────────────────── 2xx ───│ DO NOTHING
+  │◀── orchestrator:audit-ack (id)│                             │
+  │ [forgotten]                   │                             │
+```
+
+- **Same event twice is harmless.** The viewer gives each event a random ID, which is the primary key of `iam.audit_event`. A stored event is never changed.
+- **The orchestrator** retries after 5 seconds, then at growing intervals up to a minute. A redirect to the login page counts as failure. On sign-out it waits up to 2 seconds for outstanding events before the session ends.
+- **The viewer** sends unconfirmed events again after a reconnect (§6.4), and every 30 seconds while connected. When its window closes or its session ends, it sends them to the server itself, with the session cookie and only to its own origin.
+- **The user is checked.** A batch names the user the viewer was opened for. If somebody else is signed in, the server answers 409 and logs it; it never stores the events under the wrong name.
+- **Both times are stored:** `occurred_at` is the time in the viewer, `metadata.receivedAt` the time at the server.
+- `auditEndpoint` in `orchestrator:init` and `orchestrator:reconnect` tells the viewer that events are confirmed. Without it (older orchestrator) the viewer sends each event once and keeps nothing.
+- **Still lost:** events that are unconfirmed when the browser crashes, when the viewer closes while the server cannot be reached or the login has expired, or when another user signs in first. The viewer writes nothing to browser storage (Viewer SRS SYS-BRG-008).
+
 ## 7. Session Awareness Service Integration
 
 ### 7.1 Role in the Architecture
@@ -480,6 +502,7 @@ When the Session Awareness Service is unavailable:
 | Standalone viewer capability | SYS-OVI-017, SYS-OVI-020 | RC-OVI-003 |
 | Reconnect handshake | SYS-OVI-018, SYS-OVI-019 | RC-OVI-002 |
 | Sign-out ends the viewer | SYS-OVI-025 | — |
+| Audit events confirmed once stored | SYS-OVI-027, SYS-AUD-003 | RISK-006 |
 | Session Service optional | SYS-OVI-021, SYS-OVI-024 | — |
 | WebSocket reconnect with backoff | SYS-OVI-022 | — |
 | WebSocket heartbeat (30s) | SYS-OVI-023 | — |
@@ -491,6 +514,7 @@ When the Session Awareness Service is unavailable:
 | 1.0 | 2026-02-28 | Engineering | Initial OVI architecture |
 | 1.1 | 2026-12-27 | Engineering | §6.4: reconnect as built, started by the viewer's answer; sign-out ends the viewer |
 | 1.2 | 2026-12-27 | Engineering | §6.3: case switch confirmed by the viewer, as built |
+| 1.3 | 2026-12-28 | Engineering | Added §6.6: audit events are kept until stored |
 
 ---
 

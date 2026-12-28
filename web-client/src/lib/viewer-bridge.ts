@@ -27,6 +27,8 @@ export interface ViewerBridgeEvents extends ModuleBridgeEventMap<ViewerAuditEven
 	viewerError: (data: { code: string; message: string }) => void;
 }
 
+const AUDIT_ENDPOINT = '/api/viewer-events';
+
 /** How long the viewer has to confirm a case switch; it is asked twice (SYS-OVI-011) */
 const CASE_SWITCH_TIMEOUT_MS = 5000;
 
@@ -43,7 +45,7 @@ export class ViewerBridge extends ModuleBridge<
 	constructor(options?: { mintToken?: () => Promise<string | null> }) {
 		super({
 			mintToken: options?.mintToken,
-			auditEndpoint: '/api/viewer-events',
+			auditEndpoint: AUDIT_ENDPOINT,
 		});
 		this.on('stateChange', (state) => {
 			if (state !== 'connected') this.clearPendingSwitch();
@@ -143,6 +145,7 @@ export class ViewerBridge extends ModuleBridge<
 			sessionServiceUrl: config.sessionServiceUrl,
 			userId: config.userId,
 			orchestratorOrigin: window.location.origin,
+			auditEndpoint: AUDIT_ENDPOINT,
 			mode: config.mode,
 		};
 
@@ -157,8 +160,20 @@ export class ViewerBridge extends ModuleBridge<
 				caseId: config.caseId,
 				accession: config.accession,
 				userId: config.userId,
+				auditEndpoint: AUDIT_ENDPOINT,
 			},
 		};
+	}
+
+	/** The server refuses records of another user than the one who is signed in */
+	protected override getAuditRequestBody(events: ViewerAuditEvent[]): unknown {
+		return { userId: this.config?.userId, events };
+	}
+
+	/** The viewer keeps its records until they are stored (SYS-OVI-027) */
+	protected override handleAuditStored(events: ViewerAuditEvent[]): void {
+		const eventIds = events.flatMap((event) => event.eventId ?? []);
+		if (eventIds.length) this.sendToModule({ type: 'orchestrator:audit-ack', payload: { eventIds } });
 	}
 
 	protected handleLaunchFailure(): void {

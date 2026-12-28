@@ -63,6 +63,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-AUTHZ-011` | Server-side authorization on protected APIs | Inspection/Test | `SecurityConfig` + controller tests |
 | `SYS-AUTHZ-012` | Token augmentation with `roles`, `permissions`, and `starling_authz_version` (`YYYY.MM.DD+<short-hash>`, 10 min TTL) | Analysis/Test | Token claim inspection in integration test; inspection of short-lived token policy (no per-token revocation) in `qms/dhf/04-SDS/02-AuthZ-Architecture.md` |
 | `SYS-AUD-002` | Audit-event schema exists | Inspection | Flyway `V1__init_schema.sql` (`iam.audit_event`) |
+| `SYS-AUD-003` | Viewer events stored once, with both times; events of another user refused | Integration test (database) | `ViewerEventControllerTest` |
 | `SYS-DATA-001` | Flyway-managed schema at startup | Integration + manual | Flyway logs; `flyway_schema_history` table |
 | `SYS-SEC-010` | No committed secrets; env/secret store | Inspection | `.gitignore` + configuration review; no secrets in DHF |
 
@@ -144,7 +145,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-OVI-014` | JWT stored in memory only — no localStorage/sessionStorage | Inspection + Test | Code review: no storage API calls for JWT; runtime inspection |
 | `SYS-OVI-015` | JWT provisioned via VIEWER_OPEN and subsequent JWT_REFRESH messages | Unit test | `ViewerBridge` test: verify JWT in VIEWER_OPEN payload; verify JWT_REFRESH flow |
 
-### 4.4.5 Degradation and Recovery (SYS-OVI-016 to SYS-OVI-020)
+### 4.4.5 Degradation and Recovery (SYS-OVI-016 to SYS-OVI-020, SYS-OVI-025, SYS-OVI-027)
 
 | SRS ID | Requirement (summary) | Verification method | Evidence/artifact |
 |--------|------------------------|---------------------|------------------|
@@ -154,6 +155,7 @@ HAT verification will be implemented incrementally as the module is built. At mi
 | `SYS-OVI-019` | Reconnect never changes the case; a different case is named and switched only after confirmation | Integration test | `viewer-reconnect.test.ts`: "says on the case page that the viewer shows another case, and asks before switching" |
 | `SYS-OVI-020` | Viewer falls back to standalone mode if reconnection fails | Unit test | (Planned) `OrchestratorBridge` test: reconnect failure → standalone mode |
 | `SYS-OVI-025` | Signing out ends the viewer | Unit test | `viewer-reconnect.test.ts`: "remembers that a viewer was open…" (session ended, window kept), "ends a viewer that is still open after signing out" |
+| `SYS-OVI-027` | Viewer audit events confirmed only once stored; retried; sent before sign-out | Unit test | `viewer-audit.test.ts`; viewer side: `orchestrator-bridge.test.ts` (Pelican) |
 
 ### 4.4.6 Session Awareness Service (SYS-OVI-021 to SYS-OVI-024)
 

@@ -1,3 +1,4 @@
+import type { ModuleAuditEvent } from '@starling/module-protocol';
 import { csrfHeaders } from '../csrf';
 import type {
 	BridgeMessage,
@@ -9,10 +10,15 @@ import type {
 
 type EventHandler = (...args: any[]) => void;
 
+const AUDIT_BATCH_MS = 5000;
+const AUDIT_RETRY_MAX_MS = 60000;
+/** Keeps a request well below the 64 KB that browsers allow for `keepalive` */
+const AUDIT_BATCH_SIZE = 100;
+
 export abstract class ModuleBridge<
 	TConfig extends ModuleLaunchConfig,
 	TIncoming extends BridgeMessage,
-	TAuditEvent = unknown,
+	TAuditEvent extends ModuleAuditEvent = ModuleAuditEvent,
 	TEvents extends ModuleBridgeEventMap<TAuditEvent> = ModuleBridgeEventMap<TAuditEvent>,
 > {
 	protected moduleWindow: Window | null = null;
@@ -27,6 +33,8 @@ export abstract class ModuleBridge<
 	private messageHandler: ((event: MessageEvent) => void) | null = null;
 	private eventListeners: Map<string, Set<EventHandler>> = new Map();
 	private auditEventBatch: TAuditEvent[] = [];
+	private auditFlush: Promise<void> | null = null;
+	private auditRetryMs = AUDIT_BATCH_MS;
 	private mintToken: (() => Promise<string | null>) | null = null;
 	private ownsModuleWindow = false;
 
@@ -103,13 +111,17 @@ export abstract class ModuleBridge<
 		this.scheduleTokenRefresh(config.token);
 	}
 
-	/** End the module's session (sign-out). Its window stays open and says so. */
-	endSession(): void {
+	/**
+	 * End the module's session (sign-out). Its window stays open and says so.
+	 * Resolves once the audit events were sent, or could not be.
+	 */
+	endSession(): Promise<void> {
 		this.sendToModule(this.buildLogoutMessage());
 		this.cleanup();
 		this.moduleWindow = null;
 		this.ownsModuleWindow = false;
 		this.setState('closed');
+		return this.flushAuditEvents();
 	}
 
 	close(): void {
@@ -204,13 +216,21 @@ export abstract class ModuleBridge<
 	}
 
 	protected handleAuditEvent(event: TAuditEvent): void {
-		this.auditEventBatch.push(event);
 		this.emit('auditEvent', event);
-
 		if (!this.auditEndpoint) return;
-		if (!this.auditFlushTimeout) {
-			this.auditFlushTimeout = setTimeout(() => void this.flushAuditEvents(), 5000);
-		}
+
+		// A module that has seen no confirmation yet sends its events again
+		if (event.eventId && this.auditEventBatch.some((waiting) => waiting.eventId === event.eventId)) return;
+		this.auditEventBatch.push(event.eventId ? event : { ...event, eventId: globalThis.crypto?.randomUUID?.() });
+		this.scheduleAuditFlush(AUDIT_BATCH_MS);
+	}
+
+	/** The server has stored these events */
+	protected handleAuditStored(_events: TAuditEvent[]): void {}
+
+	private scheduleAuditFlush(delay: number): void {
+		if (this.auditFlushTimeout) return;
+		this.auditFlushTimeout = setTimeout(() => void this.flushAuditEvents(), delay);
 	}
 
 	protected emit(event: keyof TEvents, ...args: any[]): void {
@@ -311,23 +331,38 @@ export abstract class ModuleBridge<
 		}
 	}
 
-	private async flushAuditEvents(): Promise<void> {
+	private flushAuditEvents(): Promise<void> {
+		if (this.auditFlushTimeout) clearTimeout(this.auditFlushTimeout);
 		this.auditFlushTimeout = null;
-		if (!this.auditEndpoint || this.auditEventBatch.length === 0) return;
+		this.auditFlush ??= this.deliverAuditEvents().finally(() => (this.auditFlush = null));
+		return this.auditFlush;
+	}
 
-		const events = [...this.auditEventBatch];
-		this.auditEventBatch = [];
+	/** An event leaves the batch only when the server has stored it. */
+	private async deliverAuditEvents(): Promise<void> {
+		if (!this.auditEndpoint) return;
 
-		try {
-			await fetch(this.auditEndpoint, {
-				method: 'POST',
-				credentials: 'include',
-				headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-				body: JSON.stringify(this.getAuditRequestBody(events)),
-			});
-		} catch (error) {
-			console.warn(`[${this.constructor.name}] Failed to flush audit events:`, error);
-			this.auditEventBatch.unshift(...events);
+		while (this.auditEventBatch.length > 0) {
+			const events = this.auditEventBatch.slice(0, AUDIT_BATCH_SIZE);
+			try {
+				const response = await fetch(this.auditEndpoint, {
+					method: 'POST',
+					credentials: 'include',
+					headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+					body: JSON.stringify(this.getAuditRequestBody(events)),
+					keepalive: true, // finishes even if this page is left
+					redirect: 'error', // without a session the server answers with the login page
+				});
+				if (!response.ok) throw new Error(`HTTP ${response.status}`);
+			} catch (error) {
+				console.warn(`[${this.constructor.name}] Audit events not stored, trying again:`, error);
+				this.scheduleAuditFlush(this.auditRetryMs);
+				this.auditRetryMs = Math.min(this.auditRetryMs * 2, AUDIT_RETRY_MAX_MS);
+				return;
+			}
+			this.auditRetryMs = AUDIT_BATCH_MS;
+			this.auditEventBatch.splice(0, events.length);
+			this.handleAuditStored(events);
 		}
 	}
 
@@ -354,7 +389,6 @@ export abstract class ModuleBridge<
 			this.tokenRefreshTimeout = null;
 		}
 		if (this.auditFlushTimeout) {
-			clearTimeout(this.auditFlushTimeout);
 			void this.flushAuditEvents();
 		}
 		if (this.messageHandler) {

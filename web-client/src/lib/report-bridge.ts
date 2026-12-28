@@ -1,3 +1,4 @@
+import type { ModuleAuditEvent } from '@starling/module-protocol';
 import { ModuleBridge } from './bridges/module-bridge';
 import type { ModuleBridgeEventMap } from './types/module-bridge';
 import type { ReportInitPayload, ReportLaunchConfig, ReportMessage } from './types/report-bridge';
@@ -11,7 +12,7 @@ export interface ReportBridgeEvents extends ModuleBridgeEventMap {
 export class ReportBridge extends ModuleBridge<
 	ReportLaunchConfig,
 	ReportMessage,
-	unknown,
+	ModuleAuditEvent,
 	ReportBridgeEvents
 > {
 	protected getModuleUrl(config: ReportLaunchConfig): string {

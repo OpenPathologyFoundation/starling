@@ -163,9 +163,9 @@ class ActivityStore {
 		});
 	}
 
-	/** Sign-out: end the viewer, which then hides the slides. */
-	endViewerSession(): void {
-		(this.getActivity(VIEWER_ACTIVITY_ID)?.bridge as ViewerBridge | null | undefined)?.endSession();
+	/** Sign-out: end the viewer, which then hides the slides. Resolves once its audit events were sent. */
+	async endViewerSession(): Promise<void> {
+		await (this.getActivity(VIEWER_ACTIVITY_ID)?.bridge as ViewerBridge | null | undefined)?.endSession();
 	}
 
 	/**
