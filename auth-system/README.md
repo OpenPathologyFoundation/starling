@@ -225,7 +225,7 @@ public final class StarlingJwtVerifier {
   - `GET /api/research-grants`
   - `DELETE /api/research-grants/{grantId}`
 - Viewer events:
-  - `POST /api/viewer-events` - batch ingest viewer audit events (case opened, slide viewed, case closed, annotation created)
+  - `POST /api/viewer-events` - batch ingest viewer audit events (case opened, case closed, annotation created)
 - Annotations (stub — returns 501):
   - `GET /api/cases/{accession}/annotations` - list annotations for a case
   - `POST /api/cases/{accession}/annotations` - create annotation
@@ -234,7 +234,9 @@ public final class StarlingJwtVerifier {
 
 ### Viewer event pipeline
 
-The web-client orchestrator batches audit events from the viewer window and flushes them to `POST /api/viewer-events`. Each event is validated against an allowlist (`VIEWER_CASE_OPENED`, `VIEWER_SLIDE_VIEWED`, `VIEWER_CASE_CLOSED`, `VIEWER_ANNOTATION_CREATED`) and persisted to the `iam.audit_event` table with full actor context from the authenticated session.
+The web-client orchestrator batches audit events from the viewer window and flushes them to `POST /api/viewer-events`. Each event is validated against an allowlist (`VIEWER_CASE_OPENED`, `VIEWER_CASE_CLOSED`, `VIEWER_ANNOTATION_CREATED`) and persisted to the `iam.audit_event` table with full actor context from the authenticated session.
+
+The records say which case a user opened, never which slides. Other event types are dropped, and of the viewer's own metadata only `slideCount`, the number of slides in the case, is stored.
 
 Delivery can be late or repeated: an event with an `eventId` is stored once, and `metadata.receivedAt` holds the time of receipt. If the batch names a `userId` other than the signed-in identity, it is refused with `409`.
 

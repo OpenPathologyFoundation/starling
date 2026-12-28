@@ -81,6 +81,7 @@ trace_destination: TP-001 (Test Plan)
 | **SYS-AUD-001** | The system shall record authentication and authorization-relevant events with sufficient context for auditing (who/what/when/outcome). | UN-AUTHN-006, UN-AUTHZ-007 | Test |
 | **SYS-AUD-002** | The system shall provide a database schema to store audit events with correlation and structured metadata. | UN-AUTHN-006, UN-AUTHZ-007 | Inspection |
 | **SYS-AUD-003** | The system shall store a viewer audit event that is delivered late or more than once exactly once, with the time it occurred and the time it was received, and shall refuse events of another user than the one who is signed in. | UN-AUTHZ-007 | Test |
+| **SYS-AUD-004** | The system shall record a user's access to a case in the viewer, and shall not store which slides were viewed, even if a viewer reports them. | UN-AUTHZ-007 | Test |
 
 ## 1.7 Data Management Requirements
 

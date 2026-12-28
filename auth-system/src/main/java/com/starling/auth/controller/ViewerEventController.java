@@ -19,11 +19,14 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Receives batched viewer audit events from the orchestrator.
  *
- * The viewer window sends events (case opened, slide viewed, case closed) via
+ * The viewer window sends events (case opened, case closed) via
  * postMessage to the orchestrator. The orchestrator's ViewerBridge batches them
  * and flushes here every 5 seconds. A viewer that closes sends what is still
  * unconfirmed itself. Any 2xx answer confirms the batch; after another answer the
  * same events come again, so an event ID is stored only once.
+ *
+ * An event type that is not allowed is dropped with a 2xx answer, so that an older
+ * viewer, which still reports slides, does not send it again (SYS-AUD-004).
  *
  * Authentication: session cookie (same as all Starling endpoints).
  * The actor is always the authenticated session principal, not a field in the request.

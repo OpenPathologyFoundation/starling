@@ -129,7 +129,7 @@ The `viewerStore` tracks the viewer lifecycle:
 
 ### Audit Event Pipeline
 
-Viewer audit events flow: **viewer window** -> `postMessage` -> **orchestrator (ViewerBridge)** -> batched `POST /api/viewer-events` -> **auth-system** -> `audit_event` table.
+Viewer audit events flow: **viewer window** -> `postMessage` -> **orchestrator (ViewerBridge)** -> batched `POST /api/viewer-events` -> **auth-system** -> `audit_event` table. They are about cases; the slides a user views are not recorded.
 
 The `ViewerBridge` batches events for 5 seconds before flushing to the backend, and retries until the server has stored them. Only then does it confirm them to the viewer. The server stores each event ID once, so sending again is safe. See SDS 06 §6.6.
 

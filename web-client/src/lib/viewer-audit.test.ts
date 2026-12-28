@@ -23,7 +23,7 @@ describe('viewer audit events', () => {
 		window.dispatchEvent(event);
 	}
 	const record = (eventId?: string) =>
-		say('viewer:audit-event', { eventId, eventType: 'VIEWER_SLIDE_VIEWED', caseId: 'A', accessionNumber: 'A', occurredAt: 'now' });
+		say('viewer:audit-event', { eventId, eventType: 'VIEWER_CASE_OPENED', caseId: 'A', accessionNumber: 'A', occurredAt: 'now' });
 	const bodies = () => post.mock.calls.map(([, init]) => JSON.parse(init.body));
 	const posted = () => bodies().map((body) => body.events.map((e: { eventId: string }) => e.eventId));
 	const sent = (type: string) => viewer.postMessage.mock.calls.map(([m]) => m).filter((m) => m.type === type).map((m) => m.payload);
